@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -194,9 +195,73 @@ func TestRewindForGuestsAfterARestore(t *testing.T) {
 	}
 }
 
-// The format of a backup is the one of 0.5, so 0.5 can restore a backup of this version (ADR-0019).
+// A backup made before there were themes restores with none chosen and none of the admin's own, and everything else as it was (ADR-0019, ADR-0035).
+func TestRestoreVersion3(t *testing.T) {
+	fresh := freshStore(t)
+	if err := backup.Fill(t.Context(), version3(t, `["year"]`, chosenRewind), fresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.Derive(t.Context(), fresh); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"themes": noThemes, "rewind_cards": `["duo"]`, "guest_rewind": chosenRewind} {
+		if got, err := fresh.Setting(t.Context(), key); err != nil || string(got) != want {
+			t.Errorf("%s = %s, %v; want %s", key, got, err, want)
+		}
+	}
+	if v, err := check.Run(t.Context(), fresh); err != nil || len(v) != 0 {
+		t.Errorf("invariants %v, %v", v, err)
+	}
+}
+
+const (
+	noThemes  = `{"active":"","own":[]}`
+	ownThemes = `{"active":"00112233aabbccdd","own":[{"id":"00112233aabbccdd","name":"Sunset","colors":{"background":"#101010","surface":"#202020",` +
+		`"border":"#303030","text":"#f0f0f0","mutedText":"#b0b0b0","accent":"#ff9050"}}]}`
+)
+
+// A backup keeps the admin's themes and the chosen one. A built-in theme that only a later version knows, chosen before going back to this one, doesn't stop
+// the backup: none is chosen then. Neither does a database from before there were themes.
+func TestThemesRoundTrip(t *testing.T) {
+	for name, c := range map[string]struct{ stored, want string }{
+		"an own one":             {ownThemes, ownThemes},
+		"a built-in one":         {`{"active":"moss","own":[]}`, `{"active":"moss","own":[]}`},
+		"one of a later version": {`{"active":"plaid","own":[]}`, noThemes},
+		"from before":            {"", noThemes},
+	} {
+		store, db := testStore(t)
+		sqlExec(t, db, fillCatalog)
+		if c.stored != "" {
+			sqlExec(t, db, `INSERT INTO settings (key, value) VALUES ('themes', '`+c.stored+`')`)
+		}
+		fresh := freshStore(t)
+		if err := backup.Fill(t.Context(), opened(t, written(t, store)), fresh); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if got, err := fresh.Setting(t.Context(), "themes"); err != nil || string(got) != c.want {
+			t.Errorf("%s: themes = %s, %v; want %s", name, got, err, c.want)
+		}
+	}
+}
+
+// Themes in a backup are held to the rules of the settings API: a file that somebody changed can't bring CSS or an unreadable page.
+func TestRestoreRefusesBadThemes(t *testing.T) {
+	for name, value := range map[string]string{
+		"CSS in a color": strings.Replace(ownThemes, "#ff9050", "url(https://example.com)", 1),
+		"unreadable":     strings.Replace(ownThemes, "#f0f0f0", "#111111", 1),
+		"another member": strings.Replace(ownThemes, `"own"`, `"css":"x","own"`, 1),
+	} {
+		file := older(t, backupfile.Version, "0.7.0", `["year"]`, `{"key":"themes","value":`+value+`}`+"\n")
+		if err := backup.Fill(t.Context(), file, freshStore(t)); !errors.Is(err, backupfile.ErrInvalid) {
+			t.Errorf("%s: %v, want ErrInvalid", name, err)
+		}
+	}
+}
+
+// The format of a backup of 0.7: 0.6 and older refuse it (ADR-0019).
 func TestFormatVersion(t *testing.T) {
-	if backupfile.Version != 3 {
-		t.Errorf("format version %d: a new one needs a test of restoring version 3, and an amendment of ADR-0019", backupfile.Version)
+	if backupfile.Version != 4 {
+		t.Errorf("format version %d: a new one needs a test of restoring version 4, and an amendment of ADR-0019", backupfile.Version)
 	}
 }

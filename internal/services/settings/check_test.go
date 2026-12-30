@@ -15,6 +15,9 @@ func rewindWith(old, replacement string) string {
 	return strings.Replace(string(settings.Defaults(nil)[persistence.SettingGuestRewind]), old, replacement, 1)
 }
 
+// ownTheme is a theme of the admin's own as it is stored.
+const ownTheme = `{"id":"00112233aabbccdd","name":"Sunset","colors":{"background":"#101010","surface":"#202020","border":"#303030","text":"#f0f0f0","mutedText":"#b0b0b0","accent":"#ff9050"}}`
+
 // A value from outside the settings API (a backup) is held to the API's rules and stored as the API stores it.
 func TestCheck(t *testing.T) {
 	for _, tt := range []struct{ key, value, want string }{
@@ -33,6 +36,8 @@ func TestCheck(t *testing.T) {
 		{persistence.SettingRewindCards, `[ "session", "aCardOfALater", "duo", "duo" ]`, `["duo","session"]`},
 		{persistence.SettingRewindCards, `[]`, `[]`},
 		{persistence.SettingCoverArt, `false`, `false`},
+		{persistence.SettingThemes, `{"own": [], "active": "moss"}`, `{"active":"moss","own":[]}`},
+		{persistence.SettingThemes, `{"active": "aThemeOfALater", "own": [` + ownTheme + `]}`, `{"active":"","own":[` + ownTheme + `]}`},
 		{persistence.SettingSyncSchedule, `{"intervalHours": 24, "enabled": false}`, `{"enabled":false,"intervalHours":24}`},
 	} {
 		if got, err := settings.Check(tt.key, json.RawMessage(tt.value)); err != nil || string(got) != tt.want {
@@ -54,6 +59,9 @@ func TestCheck(t *testing.T) {
 		{persistence.SettingGuestHeatmap, `null`},
 		{persistence.SettingGuestHeatmap, `1`},
 		{persistence.SettingCoverArt, `"true"`},
+		{persistence.SettingThemes, `null`},
+		{persistence.SettingThemes, `{"active":"moss"}`},
+		{persistence.SettingThemes, `{"active":"","own":[` + strings.Replace(ownTheme, "#ff9050", "url(x)", 1) + `]}`},
 		{persistence.SettingSyncSchedule, `{"enabled":true,"intervalHours":5}`},
 		{persistence.SettingSyncSchedule, `{"enabled":true}`},
 		{persistence.SettingSyncSchedule, `{"intervalHours":6}`},
