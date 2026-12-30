@@ -70,6 +70,10 @@ func (f *fakeAuth) SetFirstPassword(context.Context, string, string, string) (au
 	return auth.Issued{}, errs.ErrConflict
 }
 
+func (f *fakeAuth) ChangePassword(context.Context, string, string, string, string) (auth.Issued, error) {
+	return auth.Issued{}, errs.ErrUnavailable
+}
+
 func (f *fakeAuth) Logout(_ context.Context, token string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

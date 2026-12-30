@@ -382,6 +382,55 @@ func TestReplaceKeepsTheSetupClosed(t *testing.T) {
 	}
 }
 
+// A password changed while a restore runs is never lost (ADR-0015): one stored before the swap is carried over, and one that comes during the swap waits
+// for it, finds its session there and is stored in the new database.
+func TestReplaceBesideAPasswordChange(t *testing.T) {
+	live, fresh := migrated(t), migrated(t)
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	first, second, third := newHash(t, "first"), newHash(t, "second"), newHash(t, "third")
+	if _, err := s.SetPassword(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlite.PlantSession(t.Context(), s, newSession("a", time.Unix(1, 0))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ChangePassword(t.Context(), tokenHash("a"), first, second, newSession("b", time.Unix(1, 0))); err != nil {
+		t.Fatal(err)
+	}
+	waiting := make(chan error, 1)
+	begun := false
+	sqlite.SetAfterCopy(s, func(what string, _ int) {
+		if what == "swap" && !begun {
+			begun = true
+			go func() {
+				_, err := s.ChangePassword(t.Context(), tokenHash("b"), second, third, newSession("c", time.Unix(1, 0)))
+				waiting <- err
+			}()
+			select {
+			case err := <-waiting:
+				t.Errorf("the change ended during the swap: %v", err)
+				waiting <- err
+			case <-time.After(50 * time.Millisecond):
+			}
+			if h, err := s.Password(t.Context()); err != nil || h.Encode() != second.Encode() {
+				t.Errorf("the password during the swap: %v; want the one before it", err)
+			}
+		}
+	})
+	if err := sqlite.Replace(t.Context(), s, fresh, safetyPath(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-waiting; err != nil || !begun {
+		t.Fatalf("the change after the swap: %v", err)
+	}
+	if h, err := s.Password(t.Context()); err != nil || h.Encode() != third.Encode() {
+		t.Errorf("the password after the restore isn't the last one: %v", err)
+	}
+	if sessionExists(t, s, "a") || sessionExists(t, s, "b") || !sessionExists(t, s, "c") {
+		t.Error("want the last session alone")
+	}
+}
+
 // TestReplaceWithoutCredential: a live database without a password's hash or fingerprint takes none from the other one.
 func TestReplaceWithoutCredential(t *testing.T) {
 	live, fresh := migrated(t), migrated(t)

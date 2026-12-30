@@ -18,6 +18,7 @@ type Authenticator interface {
 	Logout(ctx context.Context, token string) error
 	PasswordNeeded(ctx context.Context) (bool, error)
 	SetFirstPassword(ctx context.Context, client, code, password string) (auth.Issued, error)
+	ChangePassword(ctx context.Context, client, token, current, password string) (auth.Issued, error)
 }
 
 // sessionCookie is the Set-Cookie value for a session token (ADR-0015 amendment); maxAge < 0 clears the cookie.
@@ -60,9 +61,24 @@ func (s strictServer) Login(ctx context.Context, req gen.LoginRequestObject) (ge
 	}, nil
 }
 
-// ChangePassword replaces the admin's password.
-func (s strictServer) ChangePassword(context.Context, gen.ChangePasswordRequestObject) (gen.ChangePasswordResponseObject, error) {
-	return nil, errs.ErrUnavailable
+// ChangePassword replaces the admin's password and gives this browser the one session that is left. An error sets no cookie: the browser may have a
+// newer one than the request came with.
+func (s strictServer) ChangePassword(ctx context.Context, req gen.ChangePasswordRequestObject) (gen.ChangePasswordResponseObject, error) {
+	if s.auth == nil {
+		return nil, errs.ErrUnavailable
+	}
+	if req.Body == nil { // the validator requires the body; never reached
+		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "required"}}}
+	}
+	is, err := s.auth.ChangePassword(ctx, clientKey(ctx), sessionToken(ctx), req.Body.CurrentPassword, req.Body.NewPassword)
+	if err != nil {
+		return nil, err
+	}
+	cookie := sessionCookie(s.secureCookies, is.Token, int(auth.AbsoluteTimeout/time.Second))
+	return gen.ChangePassword200JSONResponse{
+		Body:    gen.Session{Role: gen.Admin},
+		Headers: gen.ChangePassword200ResponseHeaders{SetCookie: &cookie},
+	}, nil
 }
 
 // Logout ends the session the cookie names, if any, and clears the cookie; a guest gets the same 204.
