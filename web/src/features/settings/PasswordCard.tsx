@@ -96,8 +96,8 @@ export function PasswordCard() {
           onRepeat={setRepeat}
         />
         <p className="text-muted text-sm">
-          It signs out every other device. Forgotten it? Run <code>cassetta set-password</code> on
-          the server.
+          It signs out every other device. Forgotten it? Run{" "}
+          <code className="whitespace-nowrap">cassetta set-password</code> on the server.
         </p>
         <Button type="submit" className="self-start" disabled={change.isPending}>
           {change.isPending ? "Saving…" : "Change the password"}
