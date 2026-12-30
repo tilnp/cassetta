@@ -281,7 +281,8 @@ to `SQLITE_TMPDIR`, which SQLite reads itself.
 ## The admin password
 
 You set the first one on the setup page. **To change it,** open Settings › Account and enter the current password, then the new one twice. The new password counts at once. Every other device is signed out, and
-this browser stays signed in. If something goes wrong, the page says so, and the old password still counts.
+this browser stays signed in. If something goes wrong, the page says so, and the old password still counts. Only if the answer got lost on the way may the new
+one count already: the page says that too.
 
 **If you forgot it,** run this on the server. It doesn't ask for the old password, only for the new one, twice:
 

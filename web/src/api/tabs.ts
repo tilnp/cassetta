@@ -5,7 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 // notice says what happened and nothing else: no data, and nothing a tab would have to believe about its rights, which
 // the server decides on every request.
 //
-// ended: a tab's check found it. renewing and renewed: a tab is about to get another session for the browser, or has it.
+// ended: a tab's check found it. renewing and renewed: a tab is about to get another session for the browser, or has it, or
+// has given up.
 const NOTICES = ["signed-in", "signed-out", "ended", "renewing", "renewed"] as const;
 export type Notice = (typeof NOTICES)[number];
 
