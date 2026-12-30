@@ -1,4 +1,4 @@
-import { blackOrWhite, contrast, mix } from "./contrast";
+import { blackOrWhite, contrast, luminance, mix, ratio } from "./contrast";
 
 // A theme's six colors (ADR-0035). Every other color of the page is calculated from them.
 export const COLOR_NAMES = [
@@ -52,25 +52,24 @@ function toward(color: string, to: string, on: string, min: number): string {
   return to;
 }
 
-// status is a status text's color, moved as little as it takes to read on the background, a surface and a hovered button. Where no color reads on all of
-// them, it does on the first two; and where that is impossible too, it is the one that reads best there. The theme's text is among them, so it is no worse.
-function status(
-  color: string,
-  text: string,
-  [bg, surface, hover]: readonly [string, string, string],
-  min: number,
-): string {
-  if ([bg, surface, hover].every((on) => contrast(color, on) >= min)) return color; // nearly always
-  const steps: string[] = [];
-  for (let t = 0; t < 1; t += STEP)
-    for (const to of ["#000000", "#ffffff", text]) steps.push(mix(color, to, t));
-  steps.push(text);
-  const onPage = (c: string) => Math.min(contrast(c, bg), contrast(c, surface));
-  return (
-    steps.find((c) => onPage(c) >= min && contrast(c, hover) >= min) ??
-    steps.find((c) => onPage(c) >= min) ??
-    steps.reduce((best, c) => (onPage(c) > onPage(best) ? c : best))
-  );
+// status is a status text's color, moved as little as it takes to read on every one of the grounds. Where they are too far apart for that, it reads on each at
+// least as well as the theme's text, which is the last one tried.
+function status(color: string, text: string, grounds: readonly string[], min: number): string {
+  const under = grounds.map(luminance);
+  const least = Array<number>(under.length).fill(min);
+  const reads = (c: number, on: readonly number[]) =>
+    under.every((g, i) => ratio(c, g) >= (on[i] ?? min));
+  if (reads(luminance(color), least)) return color; // nearly always
+  const asText = under.map((g) => Math.min(min, ratio(luminance(text), g)));
+  let second: string | undefined;
+  for (let t = STEP; t < 1; t += STEP)
+    for (const to of ["#000000", "#ffffff", text]) {
+      const c = mix(color, to, t);
+      const l = luminance(c);
+      if (reads(l, least)) return c;
+      if (!second && reads(l, asText)) second = c;
+    }
+  return second ?? text;
 }
 
 // soft is the surface tinted with the accent, as far as both texts on it allow.

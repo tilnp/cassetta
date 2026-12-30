@@ -116,11 +116,10 @@ it("calculated colors keep their contrast in any theme that isn't refused", () =
       if (contrast(a, b) < min) throw new Error(`${a} on ${b} in ${JSON.stringify(c)}`);
     };
     least(t["accent-fg"], t.accent, 4.5);
-    // A status text reads as well as the theme's text does, up to 4.5 : 1.
-    const page = [t.bg, t.surface];
-    const reads = Math.min(4.5, ...page.map((on) => contrast(fg, on)));
+    // A status text reads as well as the theme's text does, up to 4.5 : 1, on each ground.
     for (const status of [t.danger, t.success, t.warning])
-      for (const on of page) least(status, on, reads);
+      for (const on of [t.bg, t.surface, t["surface-2"]])
+        least(status, on, Math.min(4.5, contrast(fg, on)));
     least(t.focus, t.bg, 3);
     least(t.focus, t.surface, 3);
     least(t["control-border"], t.surface, 3);

@@ -11,7 +11,7 @@ export function mix(a: string, b: string, t: number): string {
   return `#${mixed.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   const [r = 0, g = 0, b = 0] = channels(hex).map((v) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -20,11 +20,10 @@ function luminance(hex: string): number {
 }
 
 // contrast is from 1 (the same) to 21 (black and white).
-export function contrast(a: string, b: string): number {
-  const x = luminance(a);
-  const y = luminance(b);
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-}
+export const contrast = (a: string, b: string) => ratio(luminance(a), luminance(b));
+
+// ratio is the contrast of two luminances, for a caller that compares one color with many.
+export const ratio = (x: number, y: number) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 
 // blackOrWhite is the one that reads better on a color: always 4.58 : 1 or more.
 export const blackOrWhite = (on: string) =>
