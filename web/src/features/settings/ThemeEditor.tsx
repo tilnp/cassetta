@@ -13,7 +13,7 @@ import type { ColorName, Colors } from "../../theme/colors";
 import { isName, MAX_NAME } from "../../theme/own";
 import { ColorChoice, ColorFields } from "./ColorControls";
 import { ThemeSample } from "./ThemeSample";
-import { FULL, NAME_ERRORS, readings } from "./themeTexts";
+import { DELETED, FULL, NAME_ERRORS, readings } from "./themeTexts";
 
 // A Draft is a theme that is being made or changed.
 export interface Draft {
@@ -181,7 +181,6 @@ export function ThemeEditor({
 
 function failureText(error: unknown, admin: boolean): string {
   if (error instanceof TooManyThemes || fieldErrors(error).get("") === "maxItems") return FULL;
-  if (error instanceof ApiError && error.status === 404)
-    return "This theme was deleted in the meantime, in another tab or on another device, so nothing was saved.";
+  if (error instanceof ApiError && error.status === 404) return `${DELETED}, so nothing was saved.`;
   return genericFailure(error, admin);
 }

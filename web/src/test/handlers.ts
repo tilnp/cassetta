@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../api/client";
+import { AUTOMATIC, builtIn } from "../theme/builtin";
 import { rewindCards } from "./rewindCards";
 import { server } from "./server";
 
@@ -348,6 +349,8 @@ export function useStoredThemes(start: Partial<Schemas["Themes"]> = {}) {
     http.get("/api/settings/themes", ({ request }) => answer(request)),
     http.put("/api/settings/theme", async ({ request }) => {
       const { theme } = (await request.json()) as Schemas["ThemeChoice"];
+      if (theme !== AUTOMATIC && !builtIn(theme) && index(theme) < 0)
+        return problem(400, {}, { errors: [{ path: "/theme", rule: "enum" }] });
       return answer(request, () => (stored.active = theme));
     }),
     http.post("/api/settings/themes", async ({ request }) => {

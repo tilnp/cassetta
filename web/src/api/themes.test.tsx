@@ -137,6 +137,21 @@ describe("the admin's theme", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("says when the one that is chosen was deleted elsewhere, and takes it off the list", async () => {
+    const { stored } = useStoredThemes({ active: "moss", own: [sunset] });
+    renderAt("/settings/appearance");
+    const group = within(await themes());
+    stored.own = [];
+    await userEvent.click(group.getByRole("radio", { name: "Sunset" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This theme was deleted in the meantime, in another tab or on another device.",
+    );
+    await waitFor(() => {
+      expect(group.queryByRole("radio", { name: "Sunset" })).toBeNull();
+    });
+    expect(group.getByRole("radio", { name: "Moss" })).toBeChecked();
+  });
+
   it("shows an error with a retry when the themes can't be read, and leaves the page as it is", async () => {
     localStorage.setItem(ADMIN_KEY, '"moss"');
     readAgain();
@@ -204,6 +219,45 @@ describe("the admin's theme", () => {
     stored.active = "sand";
     await act(() => client.resetQueries({ queryKey: themesKey })); // as useFollowRestore does
     await drawn(SAND);
+  });
+
+  it("is the server's again after another tab's change, also when the server says the same as before", async () => {
+    useStoredThemes({ active: "moss" });
+    renderAt("/settings/info");
+    await drawn(MOSS);
+    localStorage.setItem(ADMIN_KEY, '"sand"'); // another tab chose it; then another device chose Moss again
+    act(readAgain); // what followThemes does then
+    expect(background()).toBe(SAND);
+    showTab(false);
+    showTab(true);
+    await drawn(MOSS);
+    expect(copy()).toBe('"moss"');
+  });
+
+  it("is asked for again when a restore's reload was on its way as a change was answered", async () => {
+    const { stored, requests } = useStoredThemes({ active: "sand" });
+    const { client } = renderAt("/settings/appearance");
+    const group = within(await themes());
+    let answer: () => void = () => undefined;
+    server.use(
+      http.put("/api/settings/theme", async () => {
+        await new Promise<void>((r) => (answer = r));
+        return HttpResponse.json({ active: "moss", own: [] });
+      }),
+      http.get("/api/settings/themes", () => new Promise<never>(() => undefined), { once: true }),
+    );
+    await userEvent.click(group.getByRole("radio", { name: "Moss" }));
+    stored.active = "rose"; // the restored one
+    act(() => {
+      void client.resetQueries({ queryKey: themesKey }); // as useFollowRestore does
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("radio", { name: "Moss" })).toBeDisabled();
+    });
+    answer();
+    await drawn("#1b0f14");
+    expect(await screen.findByRole("radio", { name: "Rose" })).toBeEnabled();
+    expect(requests).toEqual(["GET /api/settings/themes", "GET /api/settings/themes"]);
   });
 });
 
