@@ -1,6 +1,7 @@
 package sqlite_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -261,9 +262,94 @@ func TestEndSessionsOfAnotherPassword(t *testing.T) {
 	}
 }
 
+// A change is for the session that asked for it and the password that was verified, both as they are stored when it is written. It ends every
+// session and starts the new one.
+func TestChangePassword(t *testing.T) {
+	old := newHash(t, "old")
+	hash := func(h password.Hash) string {
+		return `INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"` + h.Encode() + `"'), ('admin_credential', '"` + h.Fingerprint() + `"')`
+	}
+	for name, c := range map[string]struct {
+		stmts   []string
+		session string
+		failure error
+	}{
+		"both as they were":        {[]string{hash(old)}, "a", nil},
+		"the session has ended":    {[]string{hash(old)}, "gone", persistence.ErrSessionEnded},
+		"another password":         {[]string{hash(newHash(t, "old"))}, "a", persistence.ErrPasswordChanged}, // the same one, set anew
+		"no password":              {nil, "a", persistence.ErrPasswordChanged},
+		"a damaged hash":           {[]string{`INSERT INTO settings (key, value) VALUES ('admin_password_hash', '{')`}, "a", persistence.ErrPasswordChanged},
+		"both changed (the 401's)": {[]string{hash(newHash(t, "old"))}, "gone", persistence.ErrSessionEnded},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, db := passwordStore(t, c.stmts...)
+			for _, n := range []string{"a", "b"} {
+				if err := sqlite.PlantSession(t.Context(), s, newSession(n, time.Unix(1, 0))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			next, before := newHash(t, "next"), credentials(t, db)
+			n, err := s.ChangePassword(t.Context(), tokenHash(c.session), old, next, newSession("new", time.Unix(2, 0)))
+			if c.failure == nil {
+				if err != nil || n != 2 || credentials(t, db) != want(next, "new") {
+					t.Fatalf("ChangePassword = %d, %v, stored %s\nwant 2 ended and %s", n, err, credentials(t, db), want(next, "new"))
+				}
+				return
+			}
+			if !errors.Is(err, c.failure) || n != 0 || credentials(t, db) != before {
+				t.Fatalf("ChangePassword = %d, %v, stored %s; want %v and nothing changed", n, err, credentials(t, db), c.failure)
+			}
+		})
+	}
+}
+
+// Of many changes at once, from two sessions, one is stored: it ends the sessions of all the others.
+func TestConcurrentPasswordChanges(t *testing.T) {
+	s, db := passwordStore(t)
+	old := newHash(t, "old")
+	if _, err := s.SetPassword(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"a", "b"} {
+		if err := sqlite.PlantSession(t.Context(), s, newSession(n, time.Unix(1, 0))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const n = 20
+	hashes := make([]password.Hash, n)
+	for i := range hashes {
+		hashes[i] = newHash(t, "next")
+	}
+	errsOf := make([]error, n)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := range n {
+		wg.Go(func() {
+			<-start
+			_, errsOf[i] = s.ChangePassword(t.Context(), tokenHash([]string{"a", "b"}[i%2]), old, hashes[i], newSession(fmt.Sprint("s", i), time.Unix(1, 0)))
+		})
+	}
+	close(start)
+	wg.Wait()
+	winner := -1
+	for i, err := range errsOf {
+		switch {
+		case err == nil && winner < 0:
+			winner = i
+		case err == nil:
+			t.Fatal("two changes were stored")
+		case !errors.Is(err, persistence.ErrSessionEnded):
+			t.Fatalf("err = %v, want an ended session", err)
+		}
+	}
+	if winner < 0 || credentials(t, db) != want(hashes[winner], fmt.Sprint("s", winner)) {
+		t.Fatalf("winner %d, stored %s", winner, credentials(t, db))
+	}
+}
+
 // All or nothing, whichever statement fails.
 func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
-	h := newHash(t, "new")
+	h, old := newHash(t, "new"), newHash(t, "old")
 	writes := map[string]struct {
 		setup    []string
 		write    func(s *sqlite.Store) error
@@ -285,6 +371,18 @@ func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
 			},
 			func(s *sqlite.Store) error { _, err := s.SetPassword(t.Context(), h); return err },
 			[]string{"DELETE ON sessions"},
+			false,
+		},
+		"ChangePassword": {
+			[]string{
+				`INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"` + old.Encode() + `"'), ('admin_credential', '"` + old.Fingerprint() + `"')`,
+				`INSERT INTO sessions (token_hash, created_at, expires_at, last_seen_at) VALUES (x'` + strings.Repeat("ab", 32) + `', 1, 2, 1)`,
+			},
+			func(s *sqlite.Store) error {
+				_, err := s.ChangePassword(t.Context(), bytes.Repeat([]byte{0xab}, 32), old, h, newSession("new", time.Unix(1, 0)))
+				return err
+			},
+			[]string{"DELETE ON sessions", "INSERT ON sessions"},
 			false,
 		},
 		"AdoptPassword": {
@@ -317,7 +415,7 @@ func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
 				if err == nil || credentials(t, db) != before {
 					t.Fatalf("err = %v, stored %s; want an error and nothing changed", err, credentials(t, db))
 				}
-				if strings.Contains(err.Error(), h.Encode()) {
+				if strings.Contains(err.Error(), h.Encode()) || strings.Contains(err.Error(), old.Encode()) {
 					t.Fatalf("the error quotes the hash: %v", err)
 				}
 			})
@@ -352,7 +450,11 @@ func TestAPasswordWriteWaitsForTheWriterOnlyAsLongAsItsContext(t *testing.T) {
 	for name, write := range map[string]func(context.Context) error{
 		"CreatePassword": func(ctx context.Context) error { return s.CreatePassword(ctx, h, newSession("a", time.Unix(1, 0))) },
 		"SetPassword":    func(ctx context.Context) error { _, err := s.SetPassword(ctx, h); return err },
-		"AdoptPassword":  func(ctx context.Context) error { return s.AdoptPassword(ctx, h) },
+		"ChangePassword": func(ctx context.Context) error {
+			_, err := s.ChangePassword(ctx, tokenHash("a"), h, h, newSession("b", time.Unix(1, 0)))
+			return err
+		},
+		"AdoptPassword": func(ctx context.Context) error { return s.AdoptPassword(ctx, h) },
 		"EndSessionsOfAnotherPassword": func(ctx context.Context) error {
 			_, _, err := s.EndSessionsOfAnotherPassword(ctx)
 			return err
