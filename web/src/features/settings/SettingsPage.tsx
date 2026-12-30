@@ -16,6 +16,7 @@ import { CoverArtCard } from "./CoverArtCard";
 import { DataCard } from "./DataCard";
 import { GuestAccessCard } from "./GuestAccessCard";
 import { InfoCard } from "./InfoCard";
+import { PasswordCard } from "./PasswordCard";
 import { RewindCardsCard } from "./RewindCardsCard";
 import { ScheduleCard } from "./ScheduleForm";
 import { SectionIndex, type Section } from "./SectionIndex";
@@ -86,8 +87,8 @@ function WithSettings({ render }: { render: (settings?: Settings) => ReactNode }
   );
 }
 
-// PAGES are the admin's pages' contents. Account's sign-out doesn't need the settings, so it stays usable when they
-// fail.
+// PAGES are the admin's pages' contents. Account's password and sign-out don't need the settings, so they stay usable when
+// those fail.
 const PAGES: Record<string, () => ReactNode> = {
   appearance: () => <AppearanceCard />,
   timezone: () => <WithSettings render={(s) => <TimezoneCard settings={s} />} />,
@@ -101,6 +102,7 @@ const PAGES: Record<string, () => ReactNode> = {
   account: () => (
     <>
       <WithSettings render={(s) => <LbAccountSection settings={s} />} />
+      <PasswordCard />
       <AccountCard />
     </>
   ),
