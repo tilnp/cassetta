@@ -40,6 +40,13 @@ func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 		{"PUT", "/api/settings/rewind-cards", `{"off":["duo","duo"]}`, []string{"/off uniqueItems"}},
 		{"PUT", "/api/settings/rewind-cards", `{"off":[],"on":["duo"]}`, []string{" additionalProperties"}},
 		{"POST", "/api/setup", `{"lbUsername":null}`, []string{"/lbUsername type"}},
+		{"PUT", "/api/settings/theme", `{"theme":null}`, []string{"/theme type"}},
+		{"PUT", "/api/settings/theme", `{"theme":"moss","css":"x"}`, []string{" additionalProperties"}},
+		{"POST", "/api/settings/themes", `{"id":"1"}`, []string{" additionalProperties", "/colors required", "/name required"}},
+		{"POST", "/api/settings/themes", `{"name":"Sunset","colors":{"background":"red","surface":"#fff","border":"url(x)","text":"#FFFFFF","mutedText":5}}`, []string{
+			"/colors/accent required", "/colors/background pattern", "/colors/border pattern", "/colors/mutedText type", "/colors/surface pattern", "/colors/text pattern",
+		}},
+		{"PUT", "/api/settings/themes/1", `{"name":"Sunset","colors":` + strings.Replace(someColors, "{", `{"danger":"#ff0000",`, 1) + `}`, []string{"/colors additionalProperties"}},
 	} {
 		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {
 			r := asAdminReq(newReq(t, tc.method, tc.path, strings.NewReader(tc.body)))

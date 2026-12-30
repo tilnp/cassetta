@@ -546,6 +546,166 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/themes:
+    get:
+      operationId: getThemes
+      tags: [settings]
+      summary: The admin's themes
+      description: |
+        The theme the admin has chosen and the themes of their own (ADR-0035). The built-in themes are the web app's. A guest's choice and themes are only in
+        their browser, and no operation tells a guest anything about the admin's.
+      responses:
+        "200":
+          description: The themes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Themes"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createTheme
+      tags: [settings]
+      summary: Save a new theme and choose it
+      description: |
+        Adds a theme of the admin's own, which becomes the chosen one. 400, naming the field, for a name or a color that breaks the rules, rule `contrast` for a
+        text color (`text`, `mutedText`, `accent`) below 3 : 1 on `background` or `surface`, and rule `maxItems` when there are 20 already.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeInput"
+      responses:
+        "201":
+          description: The themes, the new one last.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Themes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/themes/{themeId}:
+    put:
+      operationId: changeTheme
+      tags: [settings]
+      summary: Change a theme and choose it
+      description: Replaces the name and the colors of one of the admin's own themes, by the rules of `createTheme`. It becomes the chosen one.
+      parameters:
+        - name: themeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeInput"
+      responses:
+        "200":
+          description: The themes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Themes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteTheme
+      tags: [settings]
+      summary: Delete a theme
+      description: Deletes one of the admin's own themes. If it was the chosen one, `automatic` is from then on.
+      parameters:
+        - name: themeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The themes that are left.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Themes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/theme:
+    put:
+      operationId: chooseTheme
+      tags: [settings]
+      summary: Choose a theme
+      description: |
+        The theme the admin sees, on every device. Guests don't. 400, rule `enum`, for one that is neither built in nor one of the admin's own.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeChoice"
+      responses:
+        "200":
+          description: The themes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Themes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/backup:
     get:
       operationId: getBackup
@@ -1498,6 +1658,76 @@ components:
         enabled:
           type: boolean
           description: Whether covers are fetched and shown (ADR-0022).
+    Themes:
+      type: object
+      additionalProperties: false
+      required: [active, own]
+      properties:
+        active:
+          type: [string, "null"]
+          description: |
+            The chosen theme: `automatic` (the default colors, light or dark as the system is), the id of a built-in theme or of an own one. Null until the admin
+            chooses one for the first time; each browser then keeps what was chosen in it.
+        own:
+          type: array
+          maxItems: 20
+          description: The admin's own themes, oldest first.
+          items:
+            $ref: "#/components/schemas/OwnTheme"
+    OwnTheme:
+      type: object
+      additionalProperties: false
+      required: [id, name, colors]
+      properties:
+        id:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+        name:
+          type: string
+        colors:
+          $ref: "#/components/schemas/ThemeColors"
+    ThemeInput:
+      type: object
+      additionalProperties: false
+      required: [name, colors]
+      properties:
+        name:
+          type: string
+          description: |
+            1 to 40 characters, counted as code points, without white space around them and without control, invisible or line-breaking ones (rules `minLength`,
+            `maxLength`, `pattern`).
+        colors:
+          $ref: "#/components/schemas/ThemeColors"
+    ThemeColors:
+      type: object
+      description: A theme's six colors (ADR-0035). Every other color of the page is calculated from them. The theme is dark if white has more contrast on `background` than black.
+      additionalProperties: false
+      required: [background, surface, border, text, mutedText, accent]
+      properties:
+        background:
+          $ref: "#/components/schemas/ThemeColor"
+        surface:
+          $ref: "#/components/schemas/ThemeColor"
+        border:
+          $ref: "#/components/schemas/ThemeColor"
+        text:
+          $ref: "#/components/schemas/ThemeColor"
+        mutedText:
+          $ref: "#/components/schemas/ThemeColor"
+        accent:
+          $ref: "#/components/schemas/ThemeColor"
+    ThemeColor:
+      type: string
+      description: A color as `#rrggbb`, in lower case.
+      pattern: "^#[0-9a-f]{6}$"
+    ThemeChoice:
+      type: object
+      additionalProperties: false
+      required: [theme]
+      properties:
+        theme:
+          type: string
+          description: "`automatic`, or the id of a built-in or an own theme."
     SyncSchedule:
       type: object
       additionalProperties: false
