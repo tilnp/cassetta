@@ -50,9 +50,11 @@ function useThemeChange<T>(send: (api: ApiClient, change: T) => Promise<Schemas[
       else void client.invalidateQueries({ queryKey: themesKey }); // a restore, or the session's end, dropped them: ask again, if this is still the admin
       await pageTold(); // so a list never shows the change over with the themes from before it
     },
-    onError: (error) => {
-      if (error instanceof ApiError && [400, 404].includes(error.status))
-        void client.invalidateQueries({ queryKey: themesKey }); // deleted elsewhere, or as many as there can be were made there
+    // The list is up to date before the caller hears of it: a dialog that closes then finds what is still there for the focus.
+    onError: async (error) => {
+      if (!(error instanceof ApiError) || ![400, 404].includes(error.status)) return;
+      await client.invalidateQueries({ queryKey: themesKey }); // deleted elsewhere, or as many as there can be were made there
+      await pageTold();
     },
   });
 }

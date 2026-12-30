@@ -135,13 +135,17 @@ function Themes({
   const [open, setOpen] = useState<Open>();
   const opener = useRef<HTMLButtonElement>(null);
   const create = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   // Only what is open now: a request that is answered after its dialog was closed must not close the next one.
   const close = useCallback(() => {
     setOpen((now) => (now === open ? undefined : now));
   }, [open]);
-  // What opened it may be gone with the theme it was for.
+  // What opened it may be gone with the theme it was for, or disabled as there are as many themes as there can be now.
   const returnFocus = useCallback(() => {
-    (opener.current?.isConnected ? opener.current : create.current)?.focus({ preventScroll: true });
+    const to =
+      [opener.current, create.current].find((b) => b?.isConnected && !b.disabled) ??
+      list.current?.querySelector<HTMLInputElement>("input:checked");
+    to?.focus({ preventScroll: true });
   }, []);
   const show = (button: HTMLButtonElement, what: Open) => {
     opener.current = button;
@@ -153,7 +157,7 @@ function Themes({
       <p id={labelId} className="mb-2 text-sm font-medium">
         Theme
       </p>
-      <div className="flex flex-col gap-3">
+      <div ref={list} className="flex flex-col gap-3">
         <ThemeList
           name={name}
           labelId={labelId}
