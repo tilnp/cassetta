@@ -226,8 +226,8 @@ change writes custom properties and asks for no statistic again. On the server t
 **The release notes** on the About page (`src/features/about/`) are the running version's section of `CHANGELOG.md`. `changelog.ts` reads it when Vite builds the page (the plugin `aboutNotes`, given the version in `CASSETTA_BUILD_VERSION`, which
 only the Dockerfile sets) into headings, paragraphs, lists, code and links, and refuses markup it doesn't know; the page's head carries them as JSON in `cassetta-release-notes`, and `NewIn.tsx` draws them. A bundle built for another version than the server's shows none.
 `SetupGate` sends everybody to `/setup` while no password is set (`passwordNeeded` of `GET /api/setup`), where `FirstPasswordPage` takes the code and the password. After that, until the setup is
-complete, it sends the admin to `/setup` and a guest to `/login`, except from `/login` and `/settings` (signing
-out lives only in Settings, so it stays reachable); signing in while setup isn't done leads to `/setup` whatever
+complete, it sends the admin to `/setup` and a guest to `/login`, except from `/login`, `/settings` (signing
+out lives only in Settings, so it stays reachable) and `/about`; signing in while setup isn't done leads to `/setup` whatever
 `next` says. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
 so the projects run in order: `first-run` (the code from the server's log, the password, setup), `import` (an export of the fake ListenBrainz's listens,

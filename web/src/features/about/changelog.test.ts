@@ -138,15 +138,31 @@ describe("releaseNotes", () => {
     );
   });
 
-  it("leaves out only the list right after Before you upgrade", () => {
-    expect(of("**Before you upgrade from 0.1:**\n\n- One.\n- Two.\n\nThree.\n\n- Four.")).toEqual([
-      { text: ["Three."] },
-      { list: [{ text: ["Four."] }] },
-    ]);
-    expect(of("**Before you upgrade:** copy it.\n\n### Added\n\n- One.")).toEqual([
-      { heading: "Added" },
-      { list: [{ text: ["One."] }] },
-    ]);
+  it("leaves out everything from Before you upgrade to the next heading", () => {
+    const after = "\n\n### Added\n\n- One.";
+    for (const upgrade of [
+      "**Before you upgrade from 0.1:**\n\n- One.\n- Two.",
+      "**Before you upgrade:** copy it.",
+      "**Before you upgrade:**\n- One.",
+      "**Before you upgrade:**\n\nRead this.\n\n- One.\n\nAnd then:\n\n- Two.",
+    ])
+      expect(of(`An introduction.\n\n${upgrade}${after}`)).toEqual([
+        { text: ["An introduction."] },
+        { heading: "Added" },
+        { list: [{ text: ["One."] }] },
+      ]);
+  });
+
+  // Guests would read it: no build is better.
+  it.each([
+    "Intro line.\n**Before you upgrade:**\n\n- Step",
+    "Before you upgrade:\n\n- Step",
+    "### Before you upgrade\n\n- Step",
+    "- **Before you upgrade:** step",
+    "- One\n  - Before\n    you upgrade, step",
+    "[Before you `x` upgrade](a.md) and before you upgrade",
+  ])("refuses a section that says it in another way: %j", (text) => {
+    expect(() => of(text)).toThrow("CHANGELOG.md");
   });
 
   // Blank lines between its items don't end a list, in Markdown either.
@@ -225,6 +241,19 @@ describe("releaseNotes", () => {
     "A [link](https://a.example/ 'with a title')",
     "~~gone~~",
     "**bold with *emphasis* in it**",
+    "An __important__ thing",
+    "_see **this** now_",
+    "_see `code`_",
+    "_a [b](c.md)_",
+    "~gone~",
+    "a\\_b",
+    "A line\\\nand another",
+    "- One\n-\tTwo",
+    "- One\n-\n- Two",
+    "___",
+    "Title\n--",
+    "Title\n=",
+    "a | b\n:--|--",
     "### The `code` of a heading\n\n- One",
     "### A **bold** heading\n\n- One",
   ])("refuses what it doesn't know: %j", (text) => {
@@ -243,12 +272,16 @@ describe("this repository's changelog", () => {
 
   it.each([...versions, "999.0.0-rc.1"])("is read for %s, without a rest of markup", (version) => {
     const notes = releaseNotes(real, version);
-    if (version === "999.0.0-rc.1" && !/## \[Unreleased\]\s+[^#\s]/.test(real)) return; // just released
     const shown = (notes ?? []).flatMap(blockWords);
-    expect(shown.length).toBeGreaterThan(2);
+    if (version === "999.0.0-rc.1") {
+      // Right after a release nothing is there; else it is read like the others.
+      const raw = (real.split("## [Unreleased]")[1] ?? "").split("\n## ")[0] ?? "";
+      const said = raw.replace(/^\*\*Before you upgrade[^]*?(?=^### |$(?![^]))/m, "");
+      expect(shown.length > 0).toBe(/^[^#\s]/m.test(said));
+    } else expect(shown.length).toBeGreaterThan(2);
     for (const text of shown) {
       expect(text).not.toMatch(/\*\*|\]\(|^\s|\s$|\s{2}/);
-      expect(text).not.toMatch(/^before you upgrade/i);
+      expect(text).not.toMatch(/before you upgrade/i);
       expect(text).not.toBe("");
     }
     expect(JSON.stringify(notes)).not.toMatch(/"href":"(?!https:\/\/)/);

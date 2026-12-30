@@ -19,7 +19,7 @@ export function releaseNotes(changelog: string, version: string): Block[] | null
   const lines = changelog.split(/\r?\n/);
   const section = sectionOf(lines, version);
   if (!section) return null;
-  const blocks = withoutUpgrade(read(section, `${REPOSITORY}/blob/v${version}/`));
+  const blocks = read(withoutUpgrade(section), `${REPOSITORY}/blob/v${version}/`);
   return blocks.some((b) => !("heading" in b)) ? blocks : null;
 }
 
@@ -37,20 +37,23 @@ function sectionOf(lines: string[], version: string): string[] | null {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// withoutUpgrade drops the paragraph "**Before you upgrade …**" and the list right after it.
-function withoutUpgrade(blocks: Block[]): Block[] {
-  const starts = (b: Block | undefined) => {
-    const first = b && "text" in b ? b.text[0] : undefined;
-    const strong = typeof first === "object" && "strong" in first ? first.strong[0] : undefined;
-    return typeof strong === "string" && /^before you upgrade\b/i.test(strong);
-  };
-  return blocks.filter((b, i) => !starts(b) && !("list" in b && starts(blocks[i - 1])));
+// withoutUpgrade drops the lines from the paragraph "**Before you upgrade …**" to the next heading. A section that still says it
+// after that is written in a way this doesn't know, and guests would read the rest.
+function withoutUpgrade(lines: string[]): string[] {
+  const from = lines.findIndex(
+    (l, i) => l.startsWith("**Before you upgrade") && !lines[i - 1]?.trim(),
+  );
+  const length = from < 0 ? 0 : lines.slice(from).findIndex((l) => l.startsWith("### "));
+  const kept = lines.toSpliced(Math.max(from, 0), length < 0 ? lines.length : length);
+  const text = kept.join(" ").replaceAll(/\s+/g, " ");
+  if (/before you upgrade/i.test(text)) refuse("Before you upgrade");
+  return kept;
 }
 
 // What Markdown has and the page can't show: a line that starts like this, and what is left in a text once inlines has read it. A wrong text
 // would be worse than a build that stops, and changelog.test.ts reads every section first.
-const UNKNOWN_LINE = /^(\s|#|>|\||[-*+] |---|===|1[.)] |```|~~~)|!\[/;
-const UNKNOWN_REST = /[*`]|~~|\]\s?[[(]|(?<!\w)_[^_]+_(?!\w)/;
+const UNKNOWN_LINE = /^(\s|#|>|\||[-*+](\s|$)|-+$|=+$|:?-+:?\s*\||1[.)](\s|$)|```)|!\[/;
+const UNKNOWN_REST = /[*`~\\]|\]\s?[[(]|(^|[^\p{L}\p{N}_])_/u;
 
 function refuse(text: string): never {
   throw new Error(`CHANGELOG.md: the About page can't show ${JSON.stringify(text)}`);
@@ -116,6 +119,9 @@ const INLINE = /`([^`]+)`|\*\*((?:`[^`]*`|[^`*])+)\*\*|\[((?:`[^`]*`|[^`\]])+)\]
 
 // inlines reads code, bold text and links; HTML is text.
 function inlines(raw: string, files: string): Inline[] {
+  // What stands around them, as one text: an unknown pair may have one of them between its ends.
+  const around = raw.replace(INLINE, "x");
+  if (UNKNOWN_REST.test(around)) refuse(raw);
   const out: Inline[] = [];
   const add = (...parts: Inline[]) => {
     for (const part of parts) {
@@ -138,7 +144,6 @@ function inlines(raw: string, files: string): Inline[] {
     }
   }
   add(raw.slice(done));
-  if (out.some((part) => typeof part === "string" && UNKNOWN_REST.test(part))) refuse(raw);
   return out;
 }
 

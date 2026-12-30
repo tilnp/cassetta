@@ -75,6 +75,7 @@ describe("the main navigation", () => {
     ["/settings/sync", "Settings"],
     ["/import", "Settings"],
     ["/about", "About"],
+    ["/about/", "About"],
     ["/settings/info", "About"],
   ])("marks the current item on %s", async (path, current) => {
     useSession("admin");
