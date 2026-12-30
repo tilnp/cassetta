@@ -31,10 +31,13 @@ test.describe("on a phone", () => {
     expect(box).toMatchObject({ x: 0, width: 390 });
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(844);
 
-    await page.mouse.wheel(0, 2000);
-    const after = await nav.boundingBox();
-    expect((after?.y ?? 0) + (after?.height ?? 0)).toBe(844);
     const banner = await page.getByRole("banner").boundingBox();
     expect(banner).toMatchObject({ x: 0, y: 0, width: 390 });
+
+    // The page scrolls, the banner with it, and the bar stays.
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    const after = await nav.boundingBox();
+    expect((after?.y ?? 0) + (after?.height ?? 0)).toBe(844);
   });
 });
