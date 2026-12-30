@@ -18,7 +18,6 @@ const PAGES = [
   "rewind",
   "cover-art",
   "data",
-  "info",
 ];
 
 // contentHeight is how tall the page's own content is: main's last part and main's bottom padding (no footer).
@@ -85,7 +84,7 @@ for (const section of PAGES) {
 // Not Appearance: its list of themes is about as tall as this window, and grows with one's own.
 test("a short page doesn't scroll", LAYOUT, async ({ page }) => {
   await signIn(page);
-  for (const section of ["schedule", "info"]) {
+  for (const section of ["schedule", "timezone"]) {
     await page.goto(`/settings/${section}`);
     await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight), section).toBe(700);
@@ -93,11 +92,11 @@ test("a short page doesn't scroll", LAYOUT, async ({ page }) => {
 });
 
 // docs/design.md (Settings): a guest gets the same tabbed layout, with Appearance and Sign in.
-test("a guest's tabs are Appearance, Sign in and Info", async ({ page }) => {
+test("a guest's tabs are Appearance and Sign in", async ({ page }) => {
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings\/appearance$/);
   const index = page.getByRole("navigation", { name: "Settings sections" });
-  await expect(index.getByRole("link")).toHaveText(["Appearance", "Sign in", "Info"]);
+  await expect(index.getByRole("link")).toHaveText(["Appearance", "Sign in"]);
   await index.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/settings\/sign-in$/);
   await expect(page.getByRole("region", { name: "Sign in" }).getByLabel("Password")).toBeVisible();
@@ -170,9 +169,9 @@ test.describe("on a phone", () => {
 
   test("a page opened by its address shows its tab in the row", LAYOUT, async ({ page }) => {
     await signIn(page);
-    await page.goto("/settings/info");
-    await expect(page.getByRole("region", { name: "Info" })).toBeVisible();
-    await expect.poll(async () => (await tabRoom(page))["Info"]).toBe("in");
+    await page.goto("/settings/data");
+    await expect(page.getByRole("region", { name: "Data" })).toBeVisible();
+    await expect.poll(async () => (await tabRoom(page))["Data"]).toBe("in");
     // The page itself doesn't scroll for it.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });

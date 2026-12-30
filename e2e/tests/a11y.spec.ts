@@ -12,6 +12,7 @@ const guestPages: [string, string, string?][] = [
   ["/?timeframe=all-time", "Overview"],
   ["/login", "Sign in"],
   ["/settings", "Settings", "/settings/appearance"],
+  ["/about", "About"],
   ["/no/such/page", "Page not found"],
   ["/rewind/2023-W46", "Week 46, 2023"], // refused: weeks are off
 ];
@@ -32,6 +33,7 @@ const adminPages: [string, string, string?][] = [
   ["/settings/data", "Settings"],
   ["/settings/data?job=1", "Settings"], // the import's report in Settings › Data
   ["/settings/account", "Settings"],
+  ["/settings/info", "About", "/about"], // its address until 0.6
 ];
 
 async function settled(page: Page, heading: string) {
@@ -119,6 +121,8 @@ test("the tab order follows the page and focus is visible", async ({ page }) => 
     return `${s.outlineStyle} ${s.outlineWidth}`;
   });
   expect(outline).toBe("solid 2px");
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "About" })).toBeFocused();
 });
 
 test("the admin signs in and out with the keyboard alone", async ({ page }) => {

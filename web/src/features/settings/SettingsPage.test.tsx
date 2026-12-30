@@ -33,13 +33,10 @@ const pages = [
   ["rewind", "Rewind", ["Cards on Rewind"]],
   ["cover-art", "Cover art", ["Cover art"]],
   ["data", "Data", ["Data"]],
-  ["info", "Info", ["Info"]],
 ] as const;
 
 // The admin-only pages' addresses: a guest is sent from each to Sign in.
-const adminOnly = pages
-  .filter(([id]) => id !== "appearance" && id !== "info")
-  .map(([id]) => `/settings/${id}`);
+const adminOnly = pages.filter(([id]) => id !== "appearance").map(([id]) => `/settings/${id}`);
 
 const signInTo = (path: string) => `/settings/sign-in?next=${encodeURIComponent(path)}`;
 
@@ -49,7 +46,7 @@ async function typePassword(password = "correct horse battery staple") {
 }
 
 const allRegions = pages.flatMap(([, , regions]) => regions);
-const adminRegions = allRegions.filter((name) => name !== "Appearance" && name !== "Info");
+const adminRegions = allRegions.filter((name) => name !== "Appearance");
 
 function Where() {
   const { pathname, search, hash } = useLocation();
@@ -350,7 +347,7 @@ describe("SettingsPage for a guest", () => {
   });
 
   // docs/design.md (Settings): a guest gets the same tabbed layout, with its own tabs.
-  it("indexes a guest's tabs: Appearance, Sign in and Info", async () => {
+  it("indexes a guest's tabs: Appearance and Sign in", async () => {
     renderWithAddress("/settings");
     await waitFor(() => {
       expect(address().textContent).toBe("/settings/appearance");
@@ -363,7 +360,6 @@ describe("SettingsPage for a guest", () => {
     ).toEqual([
       ["Appearance", "/settings/appearance"],
       ["Sign in", "/settings/sign-in"],
-      ["Info", "/settings/info"],
     ]);
     expect(within(index).getByRole("link", { name: "Appearance" })).toHaveAttribute(
       "aria-current",
@@ -529,8 +525,8 @@ describe("SettingsPage for a guest", () => {
       </>,
     );
     await typePassword();
-    await userEvent.click(screen.getByRole("link", { name: "Info" }));
-    expect(address().textContent).toBe("/settings/info");
+    await userEvent.click(screen.getByRole("link", { name: "Appearance" }));
+    expect(address().textContent).toBe("/settings/appearance");
     answer();
     await waitFor(() => {
       expect(address().textContent).toBe("/settings/sync");
@@ -548,45 +544,5 @@ describe("SettingsPage for a guest", () => {
     renderAt("/settings/sign-in");
     await typePassword("nope");
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password.");
-  });
-});
-
-// docs/design.md (Settings, Info): the app's name, version, a description, the repository and the license, for every viewer.
-describe("Settings › Info", () => {
-  beforeEach(() => {
-    useSetup(true);
-    useSyncs();
-    useSettings();
-  });
-  afterEach(() => {
-    document.getElementById("cassetta-bootstrap")?.remove();
-  });
-
-  it.each(["admin", "guest"] as const)("tells the %s about the app", async (role) => {
-    useSession(role);
-    const boot = document.createElement("script");
-    boot.type = "application/json";
-    boot.id = "cassetta-bootstrap";
-    boot.textContent = JSON.stringify({ version: "1.4.2" });
-    document.body.append(boot);
-    renderAt("/settings/info");
-    const info = await screen.findByRole("region", { name: "Info" });
-    expect(within(info).getByText("Cassetta")).toBeInTheDocument();
-    expect(within(info).getByText("1.4.2")).toBeInTheDocument();
-    expect(within(info).getByText(/listening statistics/i)).toBeInTheDocument();
-    const repo = within(info).getByRole("link", { name: /github\.com\/tilnp\/cassetta/ });
-    expect(repo).toHaveAttribute("href", "https://github.com/tilnp/cassetta");
-    expect(repo).toHaveAttribute("rel", "noopener noreferrer");
-    const license = within(info).getByRole("link", { name: "MIT" });
-    expect(license).toHaveAttribute("href", "https://github.com/tilnp/cassetta/blob/main/LICENSE");
-    expect(license).toHaveAttribute("rel", "noopener noreferrer");
-    expect(document.title).toBe("Info · Settings · Cassetta");
-  });
-
-  it("says dev without a version from the server", async () => {
-    useSession("guest");
-    renderAt("/settings/info");
-    const info = await screen.findByRole("region", { name: "Info" });
-    expect(within(info).getByText("dev")).toBeInTheDocument();
   });
 });

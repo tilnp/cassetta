@@ -66,6 +66,8 @@ describe("the first password", () => {
     "/login",
     "/settings",
     "/settings/account",
+    "/settings/info",
+    "/about",
     "/import",
     "/setup",
     "/none",

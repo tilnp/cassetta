@@ -10,7 +10,7 @@ function renderShell(ui: ReactNode) {
 
 // docs/design.md: the banner is a header holding the brand mark; the navigation is its own landmark beside it.
 describe("AppShell", () => {
-  // No footer (owner, 2026-12-15): the version is in Settings › Info.
+  // No footer (owner, 2026-12-15): the version is on the About page.
   it("renders the banner, navigation and main landmarks, no footer", () => {
     renderShell(
       <AppShell nav={<a href="/settings">Settings</a>}>

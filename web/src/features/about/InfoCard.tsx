@@ -3,12 +3,11 @@ import { Card } from "../../components/ui";
 
 const REPOSITORY = "https://github.com/tilnp/cassetta";
 
-// InfoCard is Settings › Info, for every viewer (docs/design.md, Settings; owner, 2026-12-15: the footer's version
-// moved here): the app's name and version, what it is, its source and its license (ADR-0031).
+// InfoCard is the app's name and version, what it is, its source and its license (ADR-0031).
 export function InfoCard() {
   const { version } = readBootstrap();
   return (
-    <Card title="Info" headingId="settings-info" geometry="settings-info">
+    <Card title="Info" headingId="about-info" geometry="about-info">
       <p className="text-muted mb-4 text-sm">
         Self-hosted listening statistics for one ListenBrainz user: it imports a ListenBrainz
         export, syncs new listens, and shows the overview and Rewind for any period.

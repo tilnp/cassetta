@@ -6,6 +6,7 @@ import { useFollowThemes } from "./api/themes";
 import { useViewer } from "./api/viewer";
 import { AppShell } from "./components/AppShell";
 import { Nav } from "./components/Nav";
+import { AboutPage } from "./features/about/AboutPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAdmin } from "./features/auth/RequireAdmin";
 import { NotFoundPage } from "./features/errors/NotFoundPage";
@@ -55,6 +56,9 @@ export function AppRoutes() {
         />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/:section" element={<SettingsPage />} />
+        {/* A tab of Settings until 0.6 (owner, 2026-12-29). */}
+        <Route path="settings/info" element={<Navigate to="/about" replace />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
