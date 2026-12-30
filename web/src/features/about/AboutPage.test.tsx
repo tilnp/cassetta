@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 
 import { AppRoutes } from "../../AppRoutes";
 import { problem, useSession, useSetup, useSyncs } from "../../test/handlers";
+import { setRoot } from "../../test/releaseNotes";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -24,14 +25,6 @@ function renderWithAddress(path: string) {
 
 const address = () => screen.getByRole("status", { name: "address" }).textContent;
 
-function serverVersion(version: string) {
-  const boot = document.createElement("script");
-  boot.type = "application/json";
-  boot.id = "cassetta-bootstrap";
-  boot.textContent = JSON.stringify({ version });
-  document.body.append(boot);
-}
-
 // docs/design.md (About): the app's name, version, a description, the repository and the license, for every viewer.
 describe("AboutPage", () => {
   beforeEach(() => {
@@ -39,12 +32,12 @@ describe("AboutPage", () => {
     useSyncs();
   });
   afterEach(() => {
-    document.getElementById("cassetta-bootstrap")?.remove();
+    setRoot({});
   });
 
   it.each(["admin", "guest"] as const)("tells the %s about the app", async (role) => {
     useSession(role);
-    serverVersion("1.4.2");
+    setRoot({ server: "1.4.2" });
     renderAt("/about");
     expect(await screen.findByRole("heading", { level: 1, name: "About" })).toBeInTheDocument();
     const info = screen.getByRole("region", { name: "Info" });
@@ -58,6 +51,20 @@ describe("AboutPage", () => {
     expect(license).toHaveAttribute("href", "https://github.com/tilnp/cassetta/blob/main/LICENSE");
     expect(license).toHaveAttribute("rel", "noopener noreferrer");
     expect(document.title).toBe("About · Cassetta");
+  });
+
+  it.each(["admin", "guest"] as const)("tells the %s what is new in the version", async (role) => {
+    useSession(role);
+    const blocks = [{ list: [{ text: ["A thing."] }] }];
+    setRoot({ server: "1.4.2", notes: { version: "1.4.2", blocks } });
+    renderAt("/about");
+    const section = await screen.findByRole("region", { name: "New in 1.4.2" });
+    expect(within(section).getByRole("listitem")).toHaveTextContent("A thing.");
+  });
+
+  it("has only the app's card in a development build", () => {
+    renderAt("/about");
+    expect(within(screen.getByRole("main")).getAllByRole("region")).toHaveLength(1);
   });
 
   it("says dev without a version from the server", () => {
