@@ -1,17 +1,19 @@
 import { useId, useState } from "react";
 
 import { Card } from "../../components/ui";
-import { applyScheme, readScheme, storeScheme, type Scheme } from "../../theme";
+import { applyLook } from "../../theme/apply";
+import { AUTOMATIC, DEFAULT_DARK, DEFAULT_LIGHT } from "../../theme/builtin";
+import { readChoice, storeChoice } from "../../theme/stored";
 
-const choices: [Scheme, string][] = [
-  ["system", "System"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+const choices: [string, string][] = [
+  [AUTOMATIC, "System"],
+  [DEFAULT_LIGHT.id, "Light"],
+  [DEFAULT_DARK.id, "Dark"],
 ];
 
 // AppearanceCard is the viewer's own display preference (docs/design.md): kept in this browser, for guests too.
 export function AppearanceCard() {
-  const [scheme, setScheme] = useState<Scheme>(readScheme);
+  const [scheme, setScheme] = useState(() => readChoice());
   const name = useId();
   const labelId = `${name}-label`;
   return (
@@ -30,8 +32,8 @@ export function AppearanceCard() {
               className="accent-accent size-4"
               onChange={() => {
                 setScheme(value);
-                storeScheme(value);
-                applyScheme(value);
+                storeChoice(value);
+                applyLook(value);
               }}
             />
             {label}
