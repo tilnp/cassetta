@@ -60,6 +60,11 @@ func (s strictServer) Login(ctx context.Context, req gen.LoginRequestObject) (ge
 	}, nil
 }
 
+// ChangePassword replaces the admin's password.
+func (s strictServer) ChangePassword(context.Context, gen.ChangePasswordRequestObject) (gen.ChangePasswordResponseObject, error) {
+	return nil, errs.ErrUnavailable
+}
+
 // Logout ends the session the cookie names, if any, and clears the cookie; a guest gets the same 204.
 func (s strictServer) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
 	if token := sessionToken(ctx); token != "" && s.auth != nil {

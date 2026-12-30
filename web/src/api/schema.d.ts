@@ -177,6 +177,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the admin's password
+         * @description Replaces the admin's password (ADR-0015). Every session ends, this browser gets a new one, and its old cookie stops
+         *     working. In this order: 400 naming `/newPassword` for one that breaks the rules of `setFirstPassword`; 429 with
+         *     Retry-After while the client waits, which wrong passwords here and at `login` count towards together; 400 naming
+         *     `/currentPassword`, rule `wrongPassword`, for a wrong current password (never 401: the session is good); 400 naming
+         *     `/newPassword`, rule `samePassword`, when the new one is the current one. 401 also when the session ended meanwhile, by
+         *     another change of the password for example. After any error nothing has changed. 503 when too many passwords are being
+         *     checked, the database stays busy for 30 s or the server is stopping.
+         */
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/timezone": {
         parameters: {
             query?: never;
@@ -727,6 +753,15 @@ export interface components {
              *     and later compared (NIST SP 800-63B-4).
              */
             password: string;
+        };
+        PasswordChange: {
+            /** @description The admin's password until now, compared as at `login`. */
+            currentPassword: string;
+            /**
+             * @description The admin's new password: 15 to 1,024 characters, counted as code points in Unicode NFC, in which it is hashed
+             *     and later compared (NIST SP 800-63B-4).
+             */
+            newPassword: string;
         };
         SetupRequest: {
             /** @description The ListenBrainz username, as on listenbrainz.org. */
@@ -1741,7 +1776,8 @@ export interface components {
                  *     account's, uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
                  *     range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
                  *     timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
-                 *     "notBeforeFrom" (a custom timeframe's to before its from), "format" (a malformed or nonexistent
+                 *     "notBeforeFrom" (a custom timeframe's to before its from), "wrongPassword" (the current
+                 *     password is wrong), "samePassword" (the new password is the current one), "format" (a malformed or nonexistent
                  *     day, week, month, year or instant, or a leap second), "invalid" (any other failure).
                  */
                 rule: string;
@@ -2139,6 +2175,40 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description The password is changed, and this browser is signed in with a new session. */
+            200: {
+                headers: {
+                    /** @description The new session cookie. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };

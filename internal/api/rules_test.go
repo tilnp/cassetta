@@ -22,6 +22,7 @@ func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 		{"POST", "/api/setup", `{"lbUsername":"","y":2}`, []string{" additionalProperties", "/lbUsername minLength"}},
 		{"POST", "/api/setup", `{"lbUsername":5,"x":1}`, []string{" additionalProperties", "/lbUsername type"}},
 		{"POST", "/api/session", `{"z":1}`, []string{" additionalProperties", "/password required"}},
+		{"PUT", "/api/settings/password", `{"currentPassword":5,"x":1}`, []string{" additionalProperties", "/currentPassword type", "/newPassword required"}},
 		{"PUT", "/api/settings/timezone", `{"z":1}`, []string{" additionalProperties", "/timezone required"}},
 		{"PUT", "/api/settings/sync-schedule", `{"enabled":"x","intervalHours":5}`, []string{"/enabled type", "/intervalHours enum"}},
 		{"PUT", "/api/settings/guest-access", `{"timeframes":["custom"],"heatmap":true,"showMore":false,"y":2,"rewind":` + defaultRewind + `}`, []string{" additionalProperties"}},
