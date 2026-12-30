@@ -38,6 +38,15 @@ describe("SyncCard: the latest runs", () => {
     );
   });
 
+  // ADR-0017: LB sends an HTML page now and then, and asking again later is all there is to do.
+  it("says what ListenBrainz sent when a sync failed as upstream", async () => {
+    useSyncs(syncRun({ status: "failed", error: "upstream" }));
+    renderCard();
+    expect(await runs()).toHaveTextContent(
+      "Failed: ListenBrainz sent something other than listens. Try again later.",
+    );
+  });
+
   // ADR-0017: the guard refuses the swap, so the count is of listens that are still here.
   it("says a refused swap would have removed listens, not that it did", async () => {
     useSyncs(syncRun({ mode: "full", status: "failed", error: "vanishedGuard", vanished: 5000 }));

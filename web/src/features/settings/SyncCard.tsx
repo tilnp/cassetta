@@ -22,7 +22,7 @@ const MODES: Record<Run["mode"], string> = {
 const ERRORS: Record<Schemas["SyncError"], string> = {
   unreachable: "ListenBrainz couldn't be reached.",
   rateLimited: "ListenBrainz kept answering “too many requests”.",
-  upstream: "ListenBrainz answered something unexpected.",
+  upstream: "ListenBrainz sent something other than listens. Try again later.",
   userNotFound: "ListenBrainz doesn't know the account's username.",
   vanishedGuard: "It would have removed too many listens, so nothing changed.",
   countMismatch: "The listens didn't add up after the swap, so nothing changed.",
