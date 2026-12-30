@@ -4,7 +4,9 @@
   [Amendment](#amendment-2026-12-08-outbound-http-and-the-e2e-fake)) and 2026-12-22 (see
   [Amendment](#amendment-2026-12-22-request-bodies-request-targets-and-the-logged-method)) and 2026-12-23 (see
   [Amendment](#amendment-2026-12-23-statistics-at-a-shutdown)) and 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-cover-art))
+  [Amendment](#amendment-2026-12-25-cover-art)) and 2026-12-29 (see
+  [Amendment](#amendment-2026-12-29-the-setup-code-in-the-log)) and 2026-12-30 (see
+  [Amendment](#amendment-2026-12-30-themes))
 - **Date:** 2026-12-04
 
 ## Context
@@ -129,3 +131,9 @@ One line is an exception to "logs never contain secrets": a new installation log
 - Whoever can read the log before the setup is done can claim the installation. After it, the code in an old log is worthless.
 
 The database's files hold the password hash, so they are made with mode 0600 (ADR-0015).
+
+## Amendment (2026-12-30): themes
+
+A theme changes colours only, and the CSP stays as it is (ADR-0035). An imported theme file, a theme in the browser's storage and one sent to the API are untrusted: a size limit, exactly the known
+members, and colours only as `#rrggbb`. A colour reaches the page through `style.setProperty` on a known custom property, never as CSS text. The script that sets the colours before the first paint is a file of the bundle,
+under `script-src 'self'`.
