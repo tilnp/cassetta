@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/outbound"
@@ -27,6 +28,55 @@ var (
 	ErrRateLimited  = errors.New("lbclient: ListenBrainz kept rate limiting")
 )
 
+// answerError is an ErrUpstream with its reason: what LB's answer was instead of what was asked for, in our own words, since it
+// is logged (ADR-0017). A status has a type of its own, statusError.
+type answerError string
+
+const (
+	errHTML             answerError = "html instead of json" // now and then LB sends a page that wants to check the browser
+	errNotListens       answerError = "not a page of listens"
+	errNotCount         answerError = "not a count"
+	errTooLarge         answerError = "body too large"
+	errRedirect         answerError = "redirect not allowed"
+	errTooManyRedirects answerError = "too many redirects"
+	errAddress          answerError = "address not public"
+	errPastMaxTS        answerError = "listen past max_ts"
+	errNoTime           answerError = "page without a time"
+)
+
+func (e answerError) Error() string { return string(e) }
+
+func (answerError) Unwrap() error { return ErrUpstream }
+
+// statusError is an answer other than 200 or 404: rate limited for a 429, else upstream.
+type statusError struct{ code int }
+
+func (e *statusError) Error() string { return "status " + strconv.Itoa(e.code) }
+
+func (e *statusError) Unwrap() error {
+	if e.code == http.StatusTooManyRequests {
+		return ErrRateLimited
+	}
+	return ErrUpstream
+}
+
+// Reason says why a request or a walk failed, for the log: one of a fixed set of our own words, or "status" and the code.
+// Never anything else from the answer, nor the error's text: a transport error can quote what the server sent (ADR-0020).
+// Empty for an error that has none.
+func Reason(err error) string {
+	var ae answerError
+	var se *statusError
+	switch {
+	case errors.As(err, &ae):
+		return ae.Error()
+	case errors.As(err, &se):
+		return se.Error()
+	case errors.Is(err, ErrUnreachable):
+		return "unreachable"
+	}
+	return ""
+}
+
 // MaxBodyBytes caps a response body: a page of 1,000 listens is a few MB.
 const MaxBodyBytes = 16 << 20
 
@@ -37,7 +87,12 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 	if maxTS != 0 {
 		q.Set("max_ts", strconv.FormatInt(maxTS, 10)) // never min_ts as well (ADR-0017)
 	}
-	page, err := get(ctx, c, user, "listens", q, func(body []byte) ([]json.RawMessage, bool) { return pageOf(body, c.page) })
+	page, err := get(ctx, c, user, "listens", q, func(body []byte) ([]json.RawMessage, error) {
+		if page, ok := pageOf(body, c.page); ok {
+			return page, nil
+		}
+		return nil, errNotListens
+	})
 	if err != nil {
 		return nil, fmt.Errorf("lbclient: listens: %w", err)
 	}
@@ -111,7 +166,7 @@ func (c *Client) ListenCount(ctx context.Context, user string) (int64, error) {
 }
 
 // countOf reads a listen-count's body.
-func countOf(body []byte) (int64, bool) {
+func countOf(body []byte) (int64, error) {
 	var env struct {
 		Payload *struct {
 			Count *int64 `json:"count"`
@@ -119,9 +174,9 @@ func countOf(body []byte) (int64, bool) {
 	}
 	if err := jsonv2.Unmarshal(body, &env); err != nil || env.Payload == nil || env.Payload.Count == nil ||
 		*env.Payload.Count < 0 {
-		return 0, false
+		return 0, errNotCount
 	}
-	return *env.Payload.Count, true
+	return *env.Payload.Count, nil
 }
 
 // Pacing (LB's rate limiting rules) and retries (ADR-0017).
@@ -134,15 +189,12 @@ const (
 	maxBackoff       = 30 * time.Second
 )
 
-// errWrongBody is a 200 whose body isn't what the endpoint promises: now and then LB sends an HTML page that wants to check
-// the browser. The request is only sent again later, as it was: the check is never passed or avoided (ADR-0017).
-var errWrongBody = fmt.Errorf("the body is not what was asked for: %w", ErrUpstream)
-
-// get sends GET /1/user/{user}/{endpoint}?q and returns what read makes of a 200's body; read says whether the body is what
-// the endpoint promises. Requests are serialized and paced: at least MinInterval apart, and after an exhausted window
+// get sends GET /1/user/{user}/{endpoint}?q and returns what read makes of a 200's body, or fails when the body isn't
+// what the endpoint promises. Requests are serialized and paced: at least MinInterval apart, and after an exhausted window
 // (X-RateLimit-Remaining: 0) not before it resets. A failure worth retrying is sent again until the MaxAttempts-th that is
-// no wrong body, or the MaxTotalAttempts-th in all: the last failure is the error.
-func get[T any](ctx context.Context, c *Client, user, endpoint string, q url.Values, read func([]byte) (T, bool)) (T, error) {
+// no wrong body, or the MaxTotalAttempts-th in all: the last failure is the error. It is sent as it was: LB's check of the
+// browser is never passed or avoided (ADR-0017).
+func get[T any](ctx context.Context, c *Client, user, endpoint string, q url.Values, read func([]byte) (T, error)) (T, error) {
 	var none T
 	u := *c.base
 	u.Path = "/1/user/" + user + "/" + endpoint
@@ -157,10 +209,13 @@ func get[T any](ctx context.Context, c *Client, user, endpoint string, q url.Val
 		}
 		body, h, err := c.once(ctx, u.String())
 		if err == nil {
-			if v, ok := read(body); ok {
+			var v T
+			if v, err = read(body); err == nil {
 				return v, nil
 			}
-			err = errWrongBody
+			if isHTML(h, body) {
+				err = errHTML
+			}
 		} else {
 			others++
 		}
@@ -169,16 +224,24 @@ func get[T any](ctx context.Context, c *Client, user, endpoint string, q url.Val
 		}
 		wait := retryAfter(err, h, attempt)
 		c.log.DebugContext(ctx, "ListenBrainz request retried", "attempt", attempt, "wait", wait.String(),
-			"reason", retryReason(err))
+			"reason", Reason(err))
 		c.notBefore(wait)
 	}
+}
+
+// isHTML reports whether a body that isn't what was asked for is an HTML page: by its Content-Type or its beginning.
+func isHTML(h http.Header, body []byte) bool {
+	const html = "text/html"
+	declared, _, _ := strings.Cut(h.Get("Content-Type"), ";")
+	return strings.EqualFold(strings.TrimSpace(declared), html) || strings.HasPrefix(http.DetectContentType(body), html)
 }
 
 // retried says whether a request that failed with err is worth sending again: after a wrong body, a network error and any
 // status but 404. The rest is final: a 404, a body over the limit, a request the outbound policy refuses, a canceled context.
 func retried(err error) bool {
 	var se *statusError
-	return errors.Is(err, errWrongBody) || errors.Is(err, ErrUnreachable) || errors.As(err, &se)
+	return errors.Is(err, errHTML) || errors.Is(err, errNotListens) || errors.Is(err, errNotCount) ||
+		errors.Is(err, ErrUnreachable) || errors.As(err, &se)
 }
 
 // retryAfter is how long to wait after a request's attempt-th failure: a 429's X-RateLimit-Reset-In, else 2, 4, 8, 16, then
@@ -190,31 +253,6 @@ func retryAfter(err error, h http.Header, attempt int) time.Duration {
 		}
 	}
 	return min(firstBackoff<<(attempt-1), maxBackoff)
-}
-
-// retryReason names why a request is retried, never with the error's text: a transport error can quote what the
-// server sent (ADR-0020).
-func retryReason(err error) string {
-	var se *statusError
-	switch {
-	case errors.As(err, &se):
-		return se.Error()
-	case errors.Is(err, errWrongBody):
-		return "wrong body"
-	}
-	return "unreachable"
-}
-
-// statusError is an answer other than 200 or 404: rate limited for a 429, else upstream.
-type statusError struct{ code int }
-
-func (e *statusError) Error() string { return "status " + strconv.Itoa(e.code) }
-
-func (e *statusError) Unwrap() error {
-	if e.code == http.StatusTooManyRequests {
-		return ErrRateLimited
-	}
-	return ErrUpstream
 }
 
 // pace waits until the next request may start, and sets when the one after it may.
@@ -257,8 +295,8 @@ func (c *Client) once(ctx context.Context, rawURL string) ([]byte, http.Header, 
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()
 		}
-		if refused(err) { // the policy, not the network: the next attempt would be refused alike
-			return nil, nil, fmt.Errorf("a request the outbound policy refuses: %w", ErrUpstream)
+		if r, ok := refused(err); ok { // the policy, not the network: the next attempt would be refused alike
+			return nil, nil, r
 		}
 		return nil, nil, fmt.Errorf("%w: %w", ErrUnreachable, unwrapURL(err))
 	}
@@ -282,16 +320,23 @@ func (c *Client) once(ctx context.Context, rawURL string) ([]byte, http.Header, 
 		return nil, nil, fmt.Errorf("%w: reading the body: %w", ErrUnreachable, unwrapURL(err))
 	}
 	if len(body) > MaxBodyBytes {
-		return nil, nil, fmt.Errorf("the body is over %d bytes: %w", MaxBodyBytes, ErrUpstream)
+		return nil, nil, errTooLarge
 	}
 	return body, resp.Header, nil
 }
 
-// refused reports whether the outbound client refused the request (ADR-0020): a redirect off the allowlist, too
-// many redirects, or an address that isn't public. LB answering so is upstream, and final.
-func refused(err error) bool {
-	return errors.Is(err, outbound.ErrNotAllowed) || errors.Is(err, outbound.ErrTooManyRedirects) ||
-		errors.Is(err, outbound.ErrBlockedAddress)
+// refused is why the outbound client refused the request (ADR-0020), if it did: a redirect off the allowlist, too many
+// redirects, or an address that isn't public. LB answering so is upstream, and final.
+func refused(err error) (answerError, bool) {
+	switch {
+	case errors.Is(err, outbound.ErrNotAllowed): // the base URL is on the allowlist, so only a redirect isn't
+		return errRedirect, true
+	case errors.Is(err, outbound.ErrTooManyRedirects):
+		return errTooManyRedirects, true
+	case errors.Is(err, outbound.ErrBlockedAddress):
+		return errAddress, true
+	}
+	return "", false
 }
 
 // unwrapURL drops a url.Error's text, which quotes the URL and with it the username.
