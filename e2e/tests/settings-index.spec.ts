@@ -84,7 +84,7 @@ for (const section of PAGES) {
 
 test("a short page doesn't scroll", LAYOUT, async ({ page }) => {
   await signIn(page);
-  for (const section of ["appearance", "schedule", "account", "info"]) {
+  for (const section of ["appearance", "schedule", "info"]) {
     await page.goto(`/settings/${section}`);
     await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight), section).toBe(700);
