@@ -9,7 +9,10 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
-var _ persistence.Writer = (*sqlite.Store)(nil)
+var (
+	_ persistence.Writer      = (*sqlite.Store)(nil)
+	_ persistence.ShortWriter = (*sqlite.Store)(nil)
+)
 
 func generation(t *testing.T, s *sqlite.Store) int64 {
 	t.Helper()

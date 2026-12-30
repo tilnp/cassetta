@@ -89,7 +89,7 @@ func (s *Service) changeThemes(ctx context.Context, broken []errs.FieldError, ch
 	}
 	var out theme.Themes
 	err := s.write(ctx, func(ctx context.Context) error {
-		return s.store.Write(ctx, func(tx persistence.Tx) error {
+		return s.store.WriteShort(ctx, func(ctx context.Context, tx persistence.Tx) error {
 			t, err := readThemes(ctx, tx)
 			if err != nil {
 				return err

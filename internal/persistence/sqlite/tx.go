@@ -76,6 +76,11 @@ func (s *Store) finish(ctx context.Context, fn func(context.Context, *Tx) error)
 	return err
 }
 
+// WriteShort is finish for the services (persistence.ShortWriter).
+func (s *Store) WriteShort(ctx context.Context, fn func(context.Context, persistence.Tx) error) error {
+	return s.finish(ctx, func(ctx context.Context, t *Tx) error { return fn(ctx, t) })
+}
+
 // DBGeneration reads db_generation from the read pool; 0 before the first bump of a database never seeded.
 func (s *Store) DBGeneration(ctx context.Context) (int64, error) { return dbGeneration(ctx, s.read) }
 
