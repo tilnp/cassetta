@@ -144,9 +144,8 @@ Drawn for Cassetta as inline SVG components (no icon library): 24 × 24 grid, re
 
 Colours are CSS variables (Tailwind's own palette is off, ADR-0005). Every token is a `light-dark(light, dark)`
 pair, so one declaration serves both schemes, and the root's `color-scheme` picks one: `light dark` (follow the
-system) by default, or `light` or `dark` when the viewer chose one in Settings → Appearance (stored in this browser,
-applied as the app starts). Themes (planned for v0.7.0) set the same variables under `:root[data-theme="…"]`; the
-token test then checks every pair below for each theme.
+system) by default, or `light` or `dark` with a theme (`data-scheme`, from the theme's background). The table has the default colours: *Automatic*, *Default light* and *Default dark* are these and nothing
+else. Every other theme sets the same variables on the root, all calculated from six colours ([Themes](#themes)). The token test checks every pair below for each built-in theme.
 
 | Token | Role | Light | Dark |
 |---|---|---|---|
@@ -164,12 +163,38 @@ token test then checks every pair below for each theme.
 | `danger`, `success`, `warning` | status text and borders | `#b42318`, `#17723a`, `#8a5300` | `#ff7f73`, `#5fd394`, `#f2c14e` |
 | `skeleton` | loading blocks | `#e7e2db` | `#2a2724` |
 | `on-art` / `art-shade` | text over cover art / the gradient under it (lead tiles; the same in both schemes, as the art is) | `#ffffff` / `#000000` | `#ffffff` / `#000000` |
-| `scrim` | behind modals | `#1b1916` at 50 % | `#000000` at 60 % |
+| `scrim` | behind modals (no token of its own: in a light theme `fg` at 50 %, in a dark one black at 60 %) | `#1b1916` at 50 % | `#000000` at 60 % |
 | `heat-0` … `heat-4` | heatmap ramp, empty to most (M8b) | `#e9e4dc` → `#a8400c` | `#26231f` → `#ff8f57` |
 
 Measured contrast: text pairs (`fg`, `muted`, `accent`, status colours on `bg`/`surface`/`surface-2`/`accent-soft`)
 are all ≥ 4.7:1 in both schemes; `control-border` on `surface` ≥ 3.4:1; `heat-4` on `heat-0` ≥ 4.8:1. The warm
 neutrals and orange accent are Cassetta's own (a cassette label's orange on brown tape).
+
+### Themes
+
+A theme is one palette, light or dark by its background (ADR-0035). Its six colours:
+
+| Theme | Background | Surface | Border | Text | Muted text | Accent |
+|---|---|---|---|---|---|---|
+| Default light | `#f6f4f0` | `#ffffff` | `#e1dcd4` | `#1b1916` | `#5b554e` | `#b3410e` |
+| Default dark | `#121110` | `#1a1917` | `#2f2c28` | `#f3efe9` | `#a39c93` | `#ff8f57` |
+| Midnight | `#0a0f1a` | `#111a2b` | `#22304a` | `#e9effb` | `#94a2bd` | `#5fa8ff` |
+| Violet | `#14101f` | `#1d1730` | `#352b52` | `#f1ecfb` | `#a99fc4` | `#c08cff` |
+| Moss | `#0e140c` | `#161f13` | `#2a3824` | `#edf4e8` | `#9bab90` | `#9ccc5a` |
+| Rose | `#1b0f14` | `#27151d` | `#432633` | `#f9eaf0` | `#b894a2` | `#ff7fa8` |
+| Graphite | `#101214` | `#181b1e` | `#2c3135` | `#eef1f3` | `#99a1a8` | `#2fd0b0` |
+| High contrast dark | `#000000` | `#0b0b0b` | `#6e6e6e` | `#ffffff` | `#d6d6d6` | `#ffd84a` |
+| Sand | `#fbf8e6` | `#fffef6` | `#e6dfb8` | `#232010` | `#5f5a3c` | `#7a6200` |
+| High contrast light | `#ffffff` | `#ffffff` | `#767676` | `#000000` | `#333333` | `#0036b3` |
+
+The other tokens are calculated in `web/src/theme/colors.ts`, for every theme but the two defaults, so what the test checks is what the page shows:
+
+- `surface-2`, `skeleton`, `heat-0`: the surface with 5 to 10 % of the text colour. `control-border`: the border, moved towards the text until 3.2 : 1 on the surface.
+- `accent-fg`: black or white, whichever reads better. `accent-soft`: the surface with up to 16 % of the accent, less if the text or the accent on it would fall below 4.5 : 1.
+- `focus`: the accent, or the text where the accent has less than 3 : 1. `heat-4`: the accent, moved until 4.55 : 1 from `heat-0`; the steps between grow evenly in contrast.
+- `danger`, `success`, `warning`: the defaults' red, green and yellow, moved towards black or white until 4.5 : 1. In the two high contrast themes texts reach 7 : 1, these too.
+
+A colour stands nowhere but in `web/src/styles/index.css` and `web/src/theme/`; a test refuses a literal elsewhere. The browser's own bars take the surface (`theme-color`).
 
 Other tokens:
 
@@ -587,12 +612,20 @@ The eight states (ADR-0005) keep their behaviour; the look:
   that is taller than the window. Old links land on their page: `/settings#sync` → `/settings/sync` (each old
   section id; `#listenbrainz` → `/settings/account`), `/settings?job=N#data` → `/settings/data?job=N`, `/import` →
   `/settings/data`. An unknown section is not found.
-  - **A guest's tabs:** *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
-    browser; theme presets are planned for v0.7.0) and *Sign in* (the sign-in form, the same as `/login`'s). No admin
+  - **A guest's tabs:** *Appearance* (below) and *Sign in* (the sign-in form, the same as `/login`'s). No admin
     tab, not even disabled, and no request for the admin settings. A guest at an admin-only address (a bookmark, an
     ended session, the admin's sign-out) is sent to `/settings/sign-in?next=` that address, its search kept (an
     import's `?job=`), and signing in goes back to it; the admin at `/settings/sign-in` goes to its `next`, else to
     the first tab.
+  - **Appearance** (both viewers, first; ADR-0035): one group of radios, Automatic, the ten built-in themes and one's own, in two columns from 640 px. Each has a swatch: a small card on the theme's
+    background with a line of its text and one of its accent; Automatic shows both defaults. A choice counts at once, without a Save; the admin's is stored first, and if that fails the choice goes back and says so.
+    - **One's own** come last, each on a line of its own with Edit, Export and Delete (which asks first). Below: "New theme", from the current theme's colours, and "Import theme". A line says where they are
+      kept: for a guest "in this browser only", or not at all where the browser refuses.
+    - **The editor** is a 640 px modal. At its top a sample of the page in the new colours, which stays there while the rest scrolls, so on a phone too it is in view whatever is changed (owner, 2026-12-30). Then the name, the
+      six colours as a group of radios, and the chosen one's hue, saturation, lightness and hex code. Not the browser's colour field: on a phone it opens over the sample. A strip under each slider shows
+      where it leads. The page behind keeps its colours until the theme is saved.
+    - **Contrast:** one line per text colour that is hard to read, at its worst place, with the ratio. An unreadable one is an error at its hex code; saving leads to it.
+    - Reset goes back to what the editor opened with. A click beside it doesn't close it once something is changed.
   - **Info** (both viewers, last): a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the
     bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the
     `LICENSE` file there), both links opening a new tab, `rel="noopener noreferrer"`.

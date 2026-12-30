@@ -100,6 +100,9 @@ them, and Playwright's Firefox crashes on that; Cassetta doesn't use them.
 A test that runs much script on a page (`evaluate`, `evaluateAll`) finds the cards there by `data-geometry` or `data-card`, not with `getByRole("region")`:
 Playwright's Firefox now and then crashes when such a script runs after that. The card's role and name are checked in a test that runs no such script afterwards.
 
+`tests/admin-theme.spec.ts` changes the admin's theme, which every page of the admin has, so it runs in a project of its own before the others, and ends with Automatic. A guest's
+theme is in the browser, which each test has for itself (`tests/theme.spec.ts`).
+
 `tests/backup.spec.ts` replaces the whole database, so it runs last. It also restores into a second server that starts empty.
 
 The test servers listen on free ports. `E2E_PORT`, `E2E_EMPTY_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance. They end with the

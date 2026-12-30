@@ -98,3 +98,6 @@ chosen on 0.6.
 
 **A backup is no longer a way back from 0.7 to 0.6** unless 0.6 or older made it: 0.7 now writes format version 4 (ADR-0019), which 0.6 refuses as `backup-too-new`, changing nothing. The test of 2026-12-29, in which 0.6.0 restored a backup made
 by 0.7, was before this change.
+
+Tested in both directions with the published 0.6.0 image and an image of this change, on made-up listens: 0.6.0 refuses 0.7's backup and keeps its data; back on 0.7 the theme is still the chosen one, unless a backup was
+restored on 0.6.0, after which none is chosen; 0.7 restores a backup made by 0.6.0. The password's rows of the table above hold as before.
