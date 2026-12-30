@@ -154,6 +154,12 @@ describe("changing the password", () => {
       () => HttpResponse.error(),
       "No answer from Cassetta, so the password may be changed or not. Check your connection and try again.",
     ],
+    // A reverse proxy's own error: Cassetta's answer got lost behind it.
+    [
+      "a proxy's 502",
+      () => new Response("<html>Bad Gateway</html>", { status: 502 }),
+      "No answer from Cassetta, so the password may be changed or not. Check your connection and try again.",
+    ],
     ["anything else", () => problem(500), "Something went wrong (request id req-500)."],
   ])("says what failed, and keeps what was typed: %s", async (_, answer, text) => {
     answers(answer, changed);

@@ -11,9 +11,14 @@ import { useFocusOnError } from "../../components/useFocusOnError";
 import { NewPasswordFields } from "../auth/NewPasswordFields";
 import { AddressWarning } from "../setup/AddressWarning";
 
+// unanswered: Cassetta's answer got lost, on the way here or behind a reverse proxy, whose own error isn't a problem of ours (ADR-0025).
+const unanswered = (error: unknown) =>
+  error instanceof NetworkError ||
+  (error instanceof ApiError && error.status >= 500 && !error.problem);
+
 // failureText is what no field is to blame for.
 function failureText(error: unknown, admin: boolean): string {
-  if (error instanceof NetworkError)
+  if (unanswered(error))
     return "No answer from Cassetta, so the password may be changed or not. Check your connection and try again.";
   if (error instanceof ApiError) {
     switch (error.status) {
