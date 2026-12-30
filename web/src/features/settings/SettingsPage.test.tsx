@@ -25,7 +25,7 @@ import { SCHEME_KEY } from "../../theme";
 // this order (owner, 2026-12-15, review 7).
 const pages = [
   ["appearance", "Appearance", ["Appearance"]],
-  ["account", "Account", ["ListenBrainz account", "Account"]],
+  ["account", "Account", ["ListenBrainz account", "Change the password", "Account"]],
   ["sync", "Sync", ["Sync with ListenBrainz"]],
   ["schedule", "Schedule", ["Sync schedule"]],
   ["timezone", "Timezone", ["Timezone"]],

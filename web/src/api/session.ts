@@ -222,6 +222,20 @@ export function useLogin() {
   });
 }
 
+// useChangePassword changes the admin's password. The server then ends every session and gives this browser a new one, so it is a sign-in to the tabs: what
+// was asked for with the old cookie may have been answered as a guest's, and goes.
+export function useChangePassword() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["PasswordChange"]) =>
+      call(api.PUT("/api/settings/password", { body })),
+    onSuccess: (session) => {
+      signedIn(client, session);
+    },
+  });
+}
+
 export function useLogout() {
   const api = useApi();
   const client = useQueryClient();
