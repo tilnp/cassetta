@@ -315,6 +315,53 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/password:
+    put:
+      operationId: changePassword
+      tags: [settings]
+      summary: Change the admin's password
+      description: |
+        Replaces the admin's password (ADR-0015). Every session ends, this browser gets a new one, and its old cookie stops
+        working. In this order: 400 naming `/newPassword` for one that breaks the rules of `setFirstPassword`; 429 with
+        Retry-After while the client waits, which wrong passwords here and at `login` count towards together; 400 naming
+        `/currentPassword`, rule `wrongPassword`, for a wrong current password (never 401: the session is good); 400 naming
+        `/newPassword`, rule `samePassword`, when the new one is the current one. 401 also when the session ended meanwhile, by
+        another change of the password for example. After any error nothing has changed. 503 when too many passwords are being
+        checked, the database stays busy for 30 s or the server is stopping.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "200":
+          description: The password is changed, and this browser is signed in with a new session.
+          headers:
+            Set-Cookie:
+              description: The new session cookie.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/settings/timezone:
     put:
       operationId: setTimezone
@@ -1337,6 +1384,19 @@ components:
             The setup code from the log. Case, white space and dashes don't matter. The letter O counts as 0, and I and L
             count as 1: no code has these letters.
         password:
+          type: string
+          description: |
+            The admin's new password: 15 to 1,024 characters, counted as code points in Unicode NFC, in which it is hashed
+            and later compared (NIST SP 800-63B-4).
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          description: The admin's password until now, compared as at `login`.
+        newPassword:
           type: string
           description: |
             The admin's new password: 15 to 1,024 characters, counted as code points in Unicode NFC, in which it is hashed
@@ -3026,7 +3086,8 @@ components:
                       account's, uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
                       range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
                       timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
-                      "notBeforeFrom" (a custom timeframe's to before its from), "format" (a malformed or nonexistent
+                      "notBeforeFrom" (a custom timeframe's to before its from), "wrongPassword" (the current
+                      password is wrong), "samePassword" (the new password is the current one), "format" (a malformed or nonexistent
                       day, week, month, year or instant, or a leap second), "invalid" (any other failure).
   responses:
     BadRequest:
