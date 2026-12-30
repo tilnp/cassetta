@@ -3,11 +3,11 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import "./styles/index.css";
-import { applyLook } from "./theme/apply";
-import { storedLook } from "./theme/stored";
+import { followThemes, readAgain } from "./theme/page";
 
 // The chosen theme applies before the first render (docs/design.md).
-applyLook(storedLook());
+readAgain();
+followThemes();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root element missing from index.html");

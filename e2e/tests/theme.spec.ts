@@ -57,6 +57,21 @@ test("a guest's theme is there at the first paint, in a second tab too", async (
   expect(await firstPaint(second, "/settings/appearance")).toBe(MOSS);
 });
 
+// Every open tab follows, the one that was chosen in and the others.
+test("a theme chosen in one tab is the other's at once", async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/settings/appearance");
+  const second = await context.newPage();
+  await second.emulateMedia({ colorScheme: "light" });
+  await second.goto("/settings/appearance");
+  await expect(second.getByRole("radio", { name: "Automatic" })).toBeChecked();
+
+  await page.getByRole("radio", { name: "Moss" }).check();
+  await expect.poll(() => background(page)).toBe(MOSS);
+  await expect.poll(() => background(second)).toBe(MOSS);
+  await expect(second.getByRole("radio", { name: "Moss" })).toBeChecked();
+});
+
 test("the admin's look is there at the first paint", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn(page);

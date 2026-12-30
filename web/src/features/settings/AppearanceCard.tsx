@@ -1,19 +1,12 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { Card } from "../../components/ui";
-import { applyLook } from "../../theme/apply";
-import { AUTOMATIC, DEFAULT_DARK, DEFAULT_LIGHT } from "../../theme/builtin";
-import { readChoice, storeChoice } from "../../theme/stored";
+import { chooseHere, useThemesHere } from "../../theme/page";
+import { ThemeList } from "./ThemeList";
 
-const choices: [string, string][] = [
-  [AUTOMATIC, "System"],
-  [DEFAULT_LIGHT.id, "Light"],
-  [DEFAULT_DARK.id, "Dark"],
-];
-
-// AppearanceCard is the viewer's own display preference (docs/design.md): kept in this browser, for guests too.
+// AppearanceCard is the viewer's own theme (docs/design.md, Settings; ADR-0035): kept in this browser, for guests too.
 export function AppearanceCard() {
-  const [scheme, setScheme] = useState(() => readChoice());
+  const { choice, own, kept } = useThemesHere();
   const name = useId();
   const labelId = `${name}-label`;
   return (
@@ -21,26 +14,12 @@ export function AppearanceCard() {
       <p id={labelId} className="mb-2 text-sm font-medium">
         Theme
       </p>
-      <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-4">
-        {choices.map(([value, label]) => (
-          <label key={value} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name={name}
-              value={value}
-              checked={scheme === value}
-              className="accent-accent size-4"
-              onChange={() => {
-                setScheme(value);
-                storeChoice(value);
-                applyLook(value);
-              }}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-      <p className="text-muted mt-3 text-sm">Kept in this browser only.</p>
+      <ThemeList name={name} labelId={labelId} chosen={choice} own={own} onChoose={chooseHere} />
+      <p className="text-muted mt-3 text-sm">
+        {kept
+          ? "Your choice and your own themes are kept in this browser only."
+          : "This browser keeps nothing for this site, so your choice and your own themes last until you leave the page."}
+      </p>
     </Card>
   );
 }
