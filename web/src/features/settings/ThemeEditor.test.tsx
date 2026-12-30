@@ -270,6 +270,114 @@ describe("a guest's theme editor", () => {
   });
 });
 
+describe("a theme's file", () => {
+  const { name, colors } = sunset;
+  const good = { format: "cassetta-theme", version: 1, name, colors };
+  const take = async (content: string) => {
+    await waitFor(() => {
+      expect(button("Import theme")).toBeEnabled();
+    });
+    const field = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!field) throw new Error("no file field");
+    await userEvent.upload(field, new File([content], "x.json", { type: "application/json" }));
+  };
+
+  it("fills the editor and nothing else; it is saved like any other theme", async () => {
+    useSession("guest");
+    renderAt("/settings/appearance");
+    await screen.findByRole("button", { name: "Import theme" });
+    await take(JSON.stringify(good));
+    const editor = await screen.findByRole("dialog", { name: "Import theme" });
+    expect(within(editor).getByLabelText("Name")).toHaveValue("Sunset");
+    expect(sample("bg")).toBe("#101010");
+    expect(themesHere().own).toEqual([]);
+    expect(pageColor()).toBe("");
+    await userEvent.click(button("Cancel"));
+    expect(button("Import theme")).toHaveFocus();
+    expect(themesHere().own).toEqual([]);
+
+    await take(JSON.stringify(good)); // the same file again
+    await screen.findByRole("dialog");
+    await userEvent.click(button("Save theme"));
+    expect(themesHere().own.map((t) => [t.name, t.colors])).toEqual([[name, colors]]);
+  });
+
+  it("goes to the server when the admin saves it", async () => {
+    useSession("admin");
+    const { stored, requests } = useStoredThemes();
+    renderAt("/settings/appearance");
+    await screen.findByRole("button", { name: "Import theme" });
+    await take(JSON.stringify(good));
+    await screen.findByRole("dialog");
+    expect(requests).toEqual(["GET /api/settings/themes"]);
+    await userEvent.click(button("Save theme"));
+    await waitFor(() => {
+      expect(stored.own).toEqual([{ id: "aaaaaaaaaaaaaaa1", name, colors }]);
+    });
+  });
+
+  it("with text that can't be read isn't saved either", async () => {
+    useSession("guest");
+    renderAt("/settings/appearance");
+    await screen.findByRole("button", { name: "Import theme" });
+    await take(JSON.stringify({ ...good, colors: { ...colors, text: colors.background } }));
+    await screen.findByRole("dialog");
+    await userEvent.click(button("Save theme"));
+    expect(themesHere().own).toEqual([]);
+    expect(within(dialog()).getByRole("radio", { name: "Text" })).toBeChecked();
+  });
+
+  it.each([
+    ["body{}", "This isn't a theme exported by Cassetta, or it is damaged."],
+    [
+      JSON.stringify({ ...good, version: 2 }),
+      "This theme was exported by a newer version of Cassetta.",
+    ],
+    [JSON.stringify({ ...good, name: "" }), "The theme's name isn't one that Cassetta takes"],
+    [
+      JSON.stringify({ ...good, colors: { ...colors, accent: "url(//evil.example)" } }),
+      "The file doesn't hold exactly a theme's six colors",
+    ],
+    ["x".repeat(9000), "The file is over 8 KiB, more than a theme needs."],
+  ])("that isn't a theme is refused without a word of it: %.40s", async (content, error) => {
+    useSession("guest");
+    renderAt("/settings/appearance");
+    await screen.findByRole("button", { name: "Import theme" });
+    await take(content);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(error);
+    expect(alert).not.toHaveTextContent("evil");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await take(JSON.stringify(good));
+    await screen.findByRole("dialog");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("is what Export gives, under the theme's name", async () => {
+    useSession("guest");
+    saveHere(sunset);
+    const files: Blob[] = [];
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static override createObjectURL = (b: Blob) => (files.push(b), "blob:theme");
+        static override revokeObjectURL = () => undefined;
+      },
+    );
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    renderAt("/settings/appearance");
+    await userEvent.click(await screen.findByRole("button", { name: "Export Sunset" }));
+    expect(names).toEqual(["cassetta-theme-Sunset.json"]);
+    expect(JSON.parse((await files[0]?.text()) ?? "")).toEqual(good);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("the admin's theme editor", () => {
   beforeEach(() => {
     useSession("admin");
