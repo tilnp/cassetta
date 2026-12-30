@@ -222,6 +222,10 @@ If you forgot the password, set a new one on the server with [`cassetta set-pass
 **About,** the last icon of the navigation, has Cassetta's version, what is new in it, and links to the source code and the license. Guests can open it too. What to do before an upgrade isn't there but
 in the [CHANGELOG](../CHANGELOG.md).
 
+| On a computer | On a phone |
+|---|---|
+| ![About, with what is new in a made-up version](images/about.png) | <img src="images/about-phone.png" alt="About on a phone, for a guest" width="220"> |
+
 ## The API
 
 Everything the web app does goes through the API, described in [openapi.yaml](api/openapi.yaml). Errors are

@@ -1,33 +1,9 @@
-import { readFileSync } from "node:fs";
+import { expect } from "@playwright/test";
 
-import { expect, type Page } from "@playwright/test";
-
-import { releaseNotes } from "../../web/src/features/about/changelog.ts";
 import { lbUser } from "../playwright.config";
 import { cutOff } from "./cut";
 import { LAYOUT, test } from "./fixtures";
-import { expectAccessible, received, signIn } from "./helpers";
-
-// runs has the server's pages say that they are a version of Cassetta, with its section of the changelog, as an image's build writes it
-// (web/vite.config.ts). The e2e build is a development build, which has none.
-async function runs(page: Page, version: string): Promise<void> {
-  const blocks = releaseNotes(readFileSync("../CHANGELOG.md", "utf8"), version);
-  if (!blocks) throw new Error(`no notes for ${version}`);
-  const notes = JSON.stringify({ version, blocks }).replaceAll("<", "\\u003c");
-  await page.route("**/about", async (route) => {
-    const response = await route.fetch();
-    const html = await response.text();
-    const body = html
-      .replace('{"version":"dev"}', JSON.stringify({ version }))
-      .replace(
-        "</head>",
-        () =>
-          `<script type="application/json" id="cassetta-release-notes">${notes}</script></head>`,
-      );
-    expect(body).toContain(`{"version":"${version}"}`);
-    await route.fulfill({ response, body });
-  });
-}
+import { expectAccessible, received, runs, signIn } from "./helpers";
 
 // 0.4.0 has the longest section with everything in it: nested lists, code, links.
 const VERSION = "0.4.0";
