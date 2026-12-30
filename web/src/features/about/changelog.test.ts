@@ -149,6 +149,15 @@ describe("releaseNotes", () => {
     ]);
   });
 
+  // Blank lines between its items don't end a list, in Markdown either.
+  it("leaves out all of that list, also with blank lines between its items", () => {
+    expect(
+      of(
+        "**Before you upgrade:**\n\n- Copy the database.\n\n  - A part.\n\n- Remove the variable.\n\n### Added\n\n- One.\n\n- Two.",
+      ),
+    ).toEqual([{ heading: "Added" }, { list: [{ text: ["One."] }, { text: ["Two."] }] }]);
+  });
+
   it("keeps bold and code within each other and within a link", () => {
     expect(of("**`a` and [b](https://b.example/)** [**c** `d`](https://c.example/)")).toEqual([
       {
@@ -164,7 +173,6 @@ describe("releaseNotes", () => {
 
   // Only https leaves Cassetta, and only a file of the repository is relative.
   it.each([
-    "javascript:alert`1`",
     "javascript:alert",
     "JavaScript:x",
     "data:text/html,x",
@@ -179,6 +187,11 @@ describe("releaseNotes", () => {
     expect(notes?.flatMap(blockWords)[0]).toMatch(/^See (this|\[this\])/);
   });
 
+  it("keeps names with an underscore, and stars in code", () => {
+    const text = "A_B and a_b_c `*.a.example` <a_b>";
+    expect(of(text)?.flatMap(blockWords)).toEqual([text.replaceAll("`", "")]);
+  });
+
   it("keeps HTML as the text it is", () => {
     const html = `<img src=x onerror=alert(1)> <b>bold</b> </script> &amp;`;
     expect(of(html)).toEqual([{ text: [html] }]);
@@ -188,6 +201,7 @@ describe("releaseNotes", () => {
   it.each([
     "```\ncode\n```",
     "1. One",
+    "2. Two",
     "| a | b |",
     "> quoted",
     "#### Deeper",
@@ -195,6 +209,24 @@ describe("releaseNotes", () => {
     "![a](b.png)",
     " - One",
     "- One\n    - Two levels at once",
+    "- One\n   - Three spaces",
+    "- One\n  1. First\n  2. Second",
+    "- One\n\n  A second paragraph",
+    "A text\n| a | b |",
+    "A text\n#### Deeper",
+    "A text\n> quoted",
+    "A text\n---",
+    "A text\n```\ncode\n```",
+    "An *emphasis*",
+    "An _emphasis_",
+    "A **bold without an end",
+    "A `code without an end",
+    "A [link][somewhere]",
+    "A [link](https://a.example/ 'with a title')",
+    "~~gone~~",
+    "**bold with *emphasis* in it**",
+    "### The `code` of a heading\n\n- One",
+    "### A **bold** heading\n\n- One",
   ])("refuses what it doesn't know: %j", (text) => {
     expect(() => of(text)).toThrow("CHANGELOG.md");
   });

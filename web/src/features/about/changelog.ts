@@ -47,8 +47,14 @@ function withoutUpgrade(blocks: Block[]): Block[] {
   return blocks.filter((b, i) => !starts(b) && !("list" in b && starts(blocks[i - 1])));
 }
 
-// What Markdown has and the changelog doesn't: a paragraph that starts like this would lose its meaning.
-const UNKNOWN = /^(\s|#|>|\||[*+] |-|\d+[.)] |```|~~~)|!\[/;
+// What Markdown has and the page can't show: a line that starts like this, and what is left in a text once inlines has read it. A wrong text
+// would be worse than a build that stops, and changelog.test.ts reads every section first.
+const UNKNOWN_LINE = /^(\s|#|>|\||[-*+] |---|===|1[.)] |```|~~~)|!\[/;
+const UNKNOWN_REST = /[*`]|~~|\]\s?[[(]|(?<!\w)_[^_]+_(?!\w)/;
+
+function refuse(text: string): never {
+  throw new Error(`CHANGELOG.md: the About page can't show ${JSON.stringify(text)}`);
+}
 
 // read turns a section into blocks: "### " headings, paragraphs, and lists of "- " items, two spaces deeper per level. A line that
 // isn't one of these goes on with the text before it.
@@ -59,7 +65,7 @@ function read(lines: string[], files: string): Block[] {
   let open = false; // whether the next line may go on with the last text
   let levels: Item[][] = []; // the lists that are open, from the outermost one
   const text = (raw: string) => {
-    if (UNKNOWN.test(raw)) throw new Error(`CHANGELOG.md: the About page can't show ${raw}`);
+    if (UNKNOWN_LINE.test(raw) || /^\d+[.)] /.test(raw)) refuse(raw);
     const into: Inline[] = [];
     pending.push({ raw, into });
     return into;
@@ -69,10 +75,11 @@ function read(lines: string[], files: string): Block[] {
     const item = /^((?: {2})*)- (.+)$/.exec(line);
     const heading = /^### (.+)$/.exec(line);
     if (!line.trim()) {
-      open = false;
-      levels = [];
+      open = false; // but a list goes on: blank lines between its items don't end it
     } else if (heading?.[1] !== undefined) {
-      blocks.push({ heading: heading[1].trim() });
+      const [name, ...more] = inlines(heading[1].trim(), files);
+      if (typeof name !== "string" || more.length > 0) refuse(line);
+      blocks.push({ heading: name });
       open = false;
       levels = [];
     } else if (item) {
@@ -87,15 +94,18 @@ function read(lines: string[], files: string): Block[] {
         if (parent) levels.push((parent.items = []));
       }
       const list = levels[depth];
-      if (!list) throw new Error(`CHANGELOG.md: a list item is too deep: ${line}`);
+      if (!list) refuse(line);
       list.push(next);
       levels.length = depth + 1;
       open = true;
     } else if (open && last) {
-      last.raw += ` ${line.trim()}`;
+      const more = line.trim();
+      if (UNKNOWN_LINE.test(more)) refuse(line);
+      last.raw += ` ${more}`;
     } else {
       blocks.push({ text: text(line) });
       open = true;
+      levels = [];
     }
   }
   for (const { raw, into } of pending) into.push(...inlines(raw, files));
@@ -104,7 +114,7 @@ function read(lines: string[], files: string): Block[] {
 
 const INLINE = /`([^`]+)`|\*\*((?:`[^`]*`|[^`*])+)\*\*|\[((?:`[^`]*`|[^`\]])+)\]\(([^()\s]+)\)/g;
 
-// inlines reads code, bold text and links; everything else, HTML included, is text.
+// inlines reads code, bold text and links; HTML is text.
 function inlines(raw: string, files: string): Inline[] {
   const out: Inline[] = [];
   const add = (...parts: Inline[]) => {
@@ -128,6 +138,7 @@ function inlines(raw: string, files: string): Inline[] {
     }
   }
   add(raw.slice(done));
+  if (out.some((part) => typeof part === "string" && UNKNOWN_REST.test(part))) refuse(raw);
   return out;
 }
 
