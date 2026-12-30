@@ -163,6 +163,46 @@ test("only the WebKit run switches Cross-Origin-Opener-Policy off", () => {
   }
 });
 
+// The sign-in limit counts attempts per client (ADR-0015), and the workers sign in at the same moment: all from one address, some got
+// a 429. So each worker is a client of its own, by the setting that every installation behind a proxy uses.
+test("each worker signs in from an address of its own", () => {
+  const script = `
+    const { default: config } = await import("./playwright.config.ts");
+    console.log(JSON.stringify({
+      client: config.use.extraHTTPHeaders["X-Forwarded-For"],
+      trusted: config.webServer.map((s) => s.env.CASSETTA_TRUSTED_PROXIES ?? null),
+    }));
+  `;
+  const clients = [undefined, "0", "1", "255", "256"].map((worker) => {
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      CASSETTA_TRUSTED_PROXIES: "0.0.0.0/0", // the caller's own is not passed on
+      E2E_DATA_DIR: "/nonexistent/data",
+      E2E_PORT: "18090",
+      E2E_LB_PORT: "18091",
+      E2E_CAA_PORT: "18092",
+      E2E_EMPTY_PORT: "18093",
+    };
+    delete env["TEST_PARALLEL_INDEX"];
+    if (worker !== undefined) env["TEST_PARALLEL_INDEX"] = worker;
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      env,
+    });
+    const { client, trusted } = JSON.parse(out) as { client: string; trusted: (string | null)[] };
+    assert.deepEqual(trusted, [null, null, "127.0.0.1/32", "127.0.0.1/32"]);
+    return client;
+  });
+  assert.deepEqual(clients, [
+    "198.18.0.0",
+    "198.18.0.0",
+    "198.18.0.1",
+    "198.18.0.255",
+    "198.18.1.0",
+  ]);
+});
+
 // listTests lists the tests that a run in the browser would have: "[chromium] › home.spec.ts:56:3 › the custom range …".
 // args are options, or the files of tests to run.
 function listTests(browser: string, ...args: string[]): string[] {

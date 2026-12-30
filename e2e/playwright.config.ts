@@ -45,6 +45,12 @@ export const caaBaseURL = `http://127.0.0.1:${caaPort}`;
 export const emptyBaseURL = `http://127.0.0.1:${emptyPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 
+// workerAddress is the client address this worker's requests name in X-Forwarded-For; the servers trust that from this machine, as they
+// would from a reverse proxy. The sign-in limit counts attempts per client (ADR-0015), and the workers sign in at the same moment: as one
+// client, some of them got a 429. A worker runs one test at a time. 198.18.0.0/15 is reserved for tests (RFC 2544).
+const worker = Number(process.env["TEST_PARALLEL_INDEX"] ?? 0);
+const workerAddress = `198.18.${worker >> 8}.${worker & 255}`;
+
 // The admin's password on both servers (ADR-0015): first-run sets it with the setup code, backup with `cassetta set-password`.
 export const adminPassword = "e2e admin password, test only";
 
@@ -66,6 +72,7 @@ function app(url: string, dir: string) {
       CASSETTA_DATA_DIR: dir,
       CASSETTA_LISTEN_ADDR: new URL(url).host,
       CASSETTA_SECURE_COOKIES: "false",
+      CASSETTA_TRUSTED_PROXIES: "127.0.0.1/32", // workerAddress
       CASSETTA_LOG_LEVEL: "warn",
       CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
       CASSETTA_E2E_CAA_BASE_URL: caaBaseURL,
@@ -83,7 +90,11 @@ export default defineConfig<Fonts>({
   forbidOnly: true,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL, trace: "retain-on-failure" },
+  use: {
+    baseURL,
+    trace: "retain-on-failure",
+    extraHTTPHeaders: { "X-Forwarded-For": workerAddress },
+  },
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
   // guest access and puts the default back), then rewind-cards (which switches cards of Rewind off, and on again), then password (which
