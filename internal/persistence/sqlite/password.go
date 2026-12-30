@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,6 +75,34 @@ func (s *Store) SetPassword(ctx context.Context, h password.Hash) (int64, error)
 	return ended, nil
 }
 
+// ChangePassword checks the session and the verified password in the transaction that replaces the one and ends the other. The session comes
+// first: whoever changes the password ends it too.
+func (s *Store) ChangePassword(ctx context.Context, session []byte, verified, next password.Hash, se persistence.Session) (int64, error) {
+	var ended int64
+	err := s.finish(ctx, func(ctx context.Context, t *Tx) error {
+		if _, err := t.q.SessionByHash(ctx, session); errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("sqlite: change password: %w", persistence.ErrSessionEnded)
+		} else if err != nil {
+			return fmt.Errorf("sqlite: change password: session: %w", err)
+		}
+		if err := t.stillStored(ctx, verified); err != nil {
+			return fmt.Errorf("sqlite: change password: %w", err)
+		}
+		var err error
+		if ended, err = t.q.DeleteAllSessions(ctx); err != nil {
+			return fmt.Errorf("sqlite: delete all sessions: %w", err)
+		}
+		if err := t.setPassword(ctx, next); err != nil {
+			return err
+		}
+		return createSession(ctx, t, se)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return ended, nil
+}
+
 // AdoptPassword stores the hash that the stored fingerprint was made from.
 func (s *Store) AdoptPassword(ctx context.Context, h password.Hash) error {
 	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
@@ -122,6 +151,15 @@ func (s *Store) EndSessionsOfAnotherPassword(ctx context.Context) (ended int64, 
 		return 0, false, err
 	}
 	return ended, changed, nil
+}
+
+// stillStored is persistence.ErrPasswordChanged unless verified is the stored hash.
+func (t *Tx) stillStored(ctx context.Context, verified password.Hash) error {
+	stored, err := storedPassword(ctx, t.q)
+	if errors.Is(err, errs.ErrNotFound) || errors.Is(err, persistence.ErrPasswordDamaged) || err == nil && stored.Encode() != verified.Encode() {
+		return persistence.ErrPasswordChanged
+	}
+	return err
 }
 
 // setPassword stores h and its fingerprint.

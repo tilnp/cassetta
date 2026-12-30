@@ -23,6 +23,10 @@ type PasswordStore interface {
 	CreatePassword(ctx context.Context, h password.Hash, s Session) error
 	// SetPassword replaces the password, whatever is stored, and deletes every session. It returns how many.
 	SetPassword(ctx context.Context, h password.Hash) (int64, error)
+	// ChangePassword replaces the password verified with next, deletes every session and stores s, the new one of who changed it. It returns how
+	// many sessions ended. ErrSessionEnded when the session with the hash session, which asked for it, doesn't exist any more, and
+	// ErrPasswordChanged when verified isn't the stored password any more: then nothing changes.
+	ChangePassword(ctx context.Context, session []byte, verified, next password.Hash, s Session) (int64, error)
 	// AdoptPassword stores h, the hash the sessions belong to already, and keeps them. errs.ErrConflict, and nothing is stored, when h isn't
 	// the one the stored fingerprint was made from, or when a hash is stored, a damaged one included.
 	AdoptPassword(ctx context.Context, h password.Hash) error

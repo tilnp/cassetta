@@ -8,8 +8,11 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/password"
 )
 
-// ErrPasswordChanged is a sign-in whose password was replaced after it was verified.
+// ErrPasswordChanged is a sign-in or a change of the password whose password was replaced after it was verified.
 var ErrPasswordChanged = errors.New("the password was changed meanwhile")
+
+// ErrSessionEnded is a request whose session ended after it was admitted.
+var ErrSessionEnded = errors.New("the session ended meanwhile")
 
 // Session is an admin session (ADR-0015). Only the SHA-256 of its token is stored; times are whole seconds.
 type Session struct {
