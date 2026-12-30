@@ -1,9 +1,14 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 
-// ADR-0005 and docs/design.md: design tokens are CSS variables that themes swap. Tailwind's own palette is switched
+import { BUILT_IN, DEFAULT_DARK, DEFAULT_LIGHT } from "../theme/builtin";
+import { calculate, isDark, TOKENS } from "../theme/colors";
+import { contrast } from "../theme/contrast";
+
+// ADR-0005, ADR-0035 and docs/design.md: design tokens are CSS variables that themes swap. Tailwind's own palette is switched
 // off, so a color utility can only name a token; every token is a light-dark(light, dark) pair, the root's
-// color-scheme picks one (the system's, or the viewer's choice in data-scheme), and the text pairs meet WCAG AA.
+// color-scheme picks one (the system's, or the viewer's choice in data-scheme), and the text pairs meet WCAG AA, in
+// every built-in theme.
 const css = readFileSync("src/styles/index.css", "utf8");
 
 function block(start: RegExp): string {
@@ -31,21 +36,6 @@ for (const [name, value] of declared) {
     light.set(name, m[1] ?? "");
     dark.set(name, m[2] ?? "");
   }
-}
-
-function luminance(hex: string): number {
-  const v = /^#([0-9a-f]{6})$/i.exec(hex)?.[1];
-  if (v === undefined) throw new Error(`not a #rrggbb color: ${hex}`);
-  const [r, g, b] = [0, 2, 4].map((i) => {
-    const c = parseInt(v.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
 }
 
 describe("design tokens", () => {
@@ -85,28 +75,102 @@ describe("design tokens", () => {
     ["focus", "surface", 3],
     ["control-border", "surface", 3],
   ];
-  for (const [scheme, tokens] of [
-    ["light", light],
-    ["dark", dark],
-  ] as const) {
+  // Every other built-in theme's tokens are calculated, but text and shade over art, which no theme sets.
+  const art = [...light].filter(([name]) => name === "on-art" || name === "art-shade");
+  const themes: [string, Map<string, string>, number][] = [
+    ["light scheme", light, 4.5],
+    ["dark scheme", dark, 4.5],
+    ...BUILT_IN.filter((t) => t !== DEFAULT_LIGHT && t !== DEFAULT_DARK).map(
+      (t): [string, Map<string, string>, number] => [
+        `theme ${t.name}`,
+        new Map([...Object.entries(calculate(t.colors, t.min)), ...art]),
+        t.min ?? 4.5,
+      ],
+    ),
+  ];
+  for (const [scheme, tokens, text] of themes) {
     // Text over cover art (docs/design.md, Lead entry): the art is the same in both schemes, so its text and shade
     // are too: white on black, whatever the scheme.
-    it(`on-art is white and art-shade black in the ${scheme} scheme`, () => {
+    it(`on-art is white and art-shade black in the ${scheme}`, () => {
       expect(tokens.get("on-art")).toBe("#ffffff");
       expect(tokens.get("art-shade")).toBe("#000000");
     });
     // The heatmap's ramp (docs/design.md): each step further from heat-0 than the one before, so more plays always
     // read as more, and its ends 4.5:1 apart.
-    it(`heat-0 to heat-4 form a ramp in the ${scheme} scheme`, () => {
+    it(`heat-0 to heat-4 form a ramp in the ${scheme}`, () => {
       const ramp = [0, 1, 2, 3, 4].map((i) => tokens.get(`heat-${String(i)}`) ?? "");
       const from0 = ramp.map((c) => contrast(c, ramp[0] ?? ""));
       for (let i = 1; i < ramp.length; i++) expect(from0[i]).toBeGreaterThan(from0[i - 1] ?? 0);
       expect(from0[4]).toBeGreaterThanOrEqual(4.5);
     });
-    for (const [fg, bg, min] of pairs) {
-      it(`${fg} on ${bg} meets ${String(min)}:1 in the ${scheme} scheme`, () => {
+    for (const [fg, bg, least] of pairs) {
+      const min = least === 4.5 ? text : least; // a high contrast theme's texts reach 7 : 1
+      it(`${fg} on ${bg} meets ${String(min)}:1 in the ${scheme}`, () => {
         expect(contrast(tokens.get(fg) ?? "", tokens.get(bg) ?? "")).toBeGreaterThanOrEqual(min);
       });
     }
   }
+
+  // The defaults look as they did before themes (ADR-0035).
+  it("keep the default colors", () => {
+    expect(Object.fromEntries(declared)).toEqual({
+      bg: "light-dark(#f6f4f0, #121110)",
+      surface: "light-dark(#ffffff, #1a1917)",
+      "surface-2": "light-dark(#eeebe5, #24221f)",
+      fg: "light-dark(#1b1916, #f3efe9)",
+      muted: "light-dark(#5b554e, #a39c93)",
+      border: "light-dark(#e1dcd4, #2f2c28)",
+      "control-border": "light-dark(#8a837a, #746c63)",
+      accent: "light-dark(#b3410e, #ff8f57)",
+      "accent-fg": "light-dark(#ffffff, #1b1208)",
+      "accent-soft": "light-dark(#fbe6d9, #3a2518)",
+      focus: "light-dark(#b3410e, #ff8f57)",
+      danger: "light-dark(#b42318, #ff7f73)",
+      success: "light-dark(#17723a, #5fd394)",
+      warning: "light-dark(#8a5300, #f2c14e)",
+      skeleton: "light-dark(#e7e2db, #2a2724)",
+      "on-art": "light-dark(#ffffff, #ffffff)",
+      "art-shade": "light-dark(#000000, #000000)",
+      "heat-0": "light-dark(#e9e4dc, #26231f)",
+      "heat-1": "light-dark(#f2c7a8, #53301c)",
+      "heat-2": "light-dark(#e3925f, #8a4523)",
+      "heat-3": "light-dark(#c9632b, #c7663a)",
+      "heat-4": "light-dark(#a8400c, #ff8f57)",
+    });
+  });
+
+  it("are all set by a theme, but those over art", () => {
+    expect([...TOKENS, "on-art", "art-shade"].sort()).toEqual(declared.map(([n]) => n).sort());
+  });
+
+  it.each([
+    [DEFAULT_LIGHT, light],
+    [DEFAULT_DARK, dark],
+  ])("have the six colors of $name", ({ colors }, tokens) => {
+    expect(colors).toEqual({
+      background: tokens.get("bg"),
+      surface: tokens.get("surface"),
+      border: tokens.get("border"),
+      text: tokens.get("fg"),
+      mutedText: tokens.get("muted"),
+      accent: tokens.get("accent"),
+    });
+  });
+});
+
+describe("the built-in themes", () => {
+  it("are listed in order, each light or dark by its background", () => {
+    expect(BUILT_IN.map((t) => [t.id, t.name, isDark(t.colors.background)])).toEqual([
+      ["default-light", "Default light", false],
+      ["default-dark", "Default dark", true],
+      ["midnight", "Midnight", true],
+      ["violet", "Violet", true],
+      ["moss", "Moss", true],
+      ["rose", "Rose", true],
+      ["graphite", "Graphite", true],
+      ["high-contrast-dark", "High contrast dark", true],
+      ["sand", "Sand", false],
+      ["high-contrast-light", "High contrast light", false],
+    ]);
+  });
 });
