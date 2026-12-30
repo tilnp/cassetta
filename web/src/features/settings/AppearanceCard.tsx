@@ -10,6 +10,7 @@ import { FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
 import { fileName, readThemeFile, themeFile, type FileProblem } from "../../theme/file";
+import type { Colors } from "../../theme/colors";
 import { MAX_OWN, newId, type OwnTheme } from "../../theme/own";
 import { chooseHere, deleteHere, saveHere, useThemesHere } from "../../theme/page";
 import { colorsOf } from "../../theme/stored";
@@ -39,10 +40,12 @@ function AdminList({ themes }: { themes?: Schemas["Themes"] }) {
   const remove = useDeleteTheme();
   const [picked, setPicked] = useState<string>(); // until it is stored: the mutation says that it runs a moment after the click
   const stored = themes && (themes.active ?? here.choice); // until the first choice, the page has this browser's
+  const local = stored === here.choice ? here.own.find((t) => t.id === stored) : undefined; // made here by a guest: theirs, so not on the admin's list
   return (
     <Themes
       chosen={picked ?? stored}
       own={themes?.own ?? []}
+      colors={local?.colors}
       disabled={!themes}
       onChoose={(id) => {
         setPicked(id);
@@ -57,6 +60,12 @@ function AdminList({ themes }: { themes?: Schemas["Themes"] }) {
       note="Your choice and your own themes are for you, on every device you sign in on. Guests choose for themselves."
       ownNote="For you, on every device you sign in on."
     >
+      {local && picked === undefined && (
+        <p className="text-sm wrap-anywhere">
+          This page has the colors of {local.name}, a theme that was made in this browser without
+          signing in, until you choose one.
+        </p>
+      )}
       {choose.isError && (
         <FormMessage>
           {choose.error instanceof ApiError && choose.error.status === 400
@@ -101,6 +110,7 @@ type Open =
 function Themes({
   chosen,
   own,
+  colors,
   disabled = false,
   onChoose,
   onSave,
@@ -111,6 +121,7 @@ function Themes({
 }: {
   chosen: string | undefined;
   own: readonly OwnTheme[];
+  colors?: Colors | undefined; // the page's, when the chosen theme isn't on the list
   disabled?: boolean;
   onChoose: (id: string) => void;
   onSave: (id: string | undefined, draft: Draft) => Promise<unknown>;
@@ -189,7 +200,7 @@ function Themes({
             onClick={(e) => {
               const start = {
                 name: "",
-                colors: colorsOf(chosen ?? "", own, systemIsDark()),
+                colors: colors ?? colorsOf(chosen ?? "", own, systemIsDark()),
               };
               show(e.currentTarget, { kind: "edit", title: "New theme", start });
             }}
