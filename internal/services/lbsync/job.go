@@ -268,7 +268,8 @@ func (j *job) add(inserted, updated int, rejected map[listen.Reason]int) {
 
 // logOutcome logs counts and the error class, never a listen or the username (ADR-0020). An internal or
 // interrupted error's chain is logged: it comes from the context or the database, never from LB's answers; so is a
-// count mismatch's, which holds only counts. An upstream failure has the client's reason instead, in our own words (ADR-0017).
+// count mismatch's, which holds only counts. A failed request to LB has the client's reason instead, in our own words,
+// also when a shutdown made it interrupted: a transport error can quote what the server sent (ADR-0017).
 func (s *Service) logOutcome(ctx context.Context, j *job, status persistence.SyncStatus, class string, err error, took time.Duration) {
 	rejected := make([]any, 0, len(listen.Reasons))
 	for _, r := range listen.Reasons {
@@ -287,7 +288,11 @@ func (s *Service) logOutcome(ctx context.Context, j *job, status persistence.Syn
 	case ClassInternal, ClassCountMismatch: // a count mismatch is a bug: its error has the counts and nothing else
 		s.opts.Logger.ErrorContext(ctx, "sync failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
 	case ClassInterrupted:
-		s.opts.Logger.InfoContext(ctx, "sync failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
+		cause := lbclient.Reason(err) // set when a request failed just as the shutdown came
+		if cause == "" {
+			cause = fmt.Sprint(err)
+		}
+		s.opts.Logger.InfoContext(ctx, "sync failed", append(attrs, "class", class, "err", cause)...)
 	case ClassUpstream:
 		s.opts.Logger.WarnContext(ctx, "sync failed", append(attrs, "class", class, "reason", lbclient.Reason(err))...)
 	default:
