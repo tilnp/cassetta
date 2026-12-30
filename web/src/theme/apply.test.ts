@@ -17,7 +17,27 @@ afterEach(() => {
   applyLook(AUTOMATIC);
 });
 
+// tints are the browser's colors around the page: the color, and when it counts.
+const tints = () =>
+  [...document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => [
+    m.content,
+    m.getAttribute("media"),
+  ]);
+
 describe("a look on the page", () => {
+  it("colors the browser's bars like its surface, once however often it changes", () => {
+    applyLook("midnight");
+    applyLook(own);
+    expect(tints()).toEqual([["#ffffff", null]]);
+    applyLook("default-dark");
+    expect(tints()).toEqual([["#1a1917", null]]);
+    applyLook(AUTOMATIC);
+    expect(tints()).toEqual([
+      ["#ffffff", "(prefers-color-scheme: light)"],
+      ["#1a1917", "(prefers-color-scheme: dark)"],
+    ]);
+  });
+
   it.each([
     ["default-light", "light"],
     ["default-dark", "dark"],
