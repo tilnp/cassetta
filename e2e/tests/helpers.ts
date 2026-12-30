@@ -102,7 +102,10 @@ export function expectSameGeometry(got: {
 
 // expectAccessible runs axe on the page as it is, in the light and the dark color scheme (ADR-0005: WCAG AA). Reduced
 // motion makes the scheme switch instant: axe would otherwise measure colors halfway through their transition.
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(
+  page: Page,
+  schemes: readonly ("light" | "dark")[] = ["light", "dark"],
+): Promise<void> {
   const { default: AxeBuilder } = await import("@axe-core/playwright");
   // Playwright's Firefox (1572) crashes, at once or a moment later, when a script reads the element references of ARIA
   // attributes, such as ariaLabelledByElements, on some pages (the setup page always). axe reads them; without them it uses
@@ -111,7 +114,7 @@ export async function expectAccessible(page: Page): Promise<void> {
     for (const name of Object.getOwnPropertyNames(Element.prototype))
       if (/^aria[A-Za-z]+Elements?$/.test(name)) Reflect.deleteProperty(Element.prototype, name);
   });
-  for (const colorScheme of ["light", "dark"] as const) {
+  for (const colorScheme of schemes) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const result = await new AxeBuilder({ page }).analyze();
     expect(
