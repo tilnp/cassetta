@@ -620,6 +620,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     the first tab.
   - **Appearance** (both viewers, first; ADR-0035): one group of radios, Automatic, the ten built-in themes and one's own, in two columns from 640 px. Each has a swatch: a small card on the theme's
     background with a line of its text and one of its accent; Automatic shows both defaults. A choice counts at once, without a Save; the admin's is stored first, and if that fails the choice goes back and says so.
+    Before the admin's first choice, the page may have a theme that a guest made in this browser: it isn't on the admin's list, so a line names it.
     - **One's own** come last, each on a line of its own with Edit, Export and Delete (which asks first). Below: "New theme", from the current theme's colours, and "Import theme". A line says where they are
       kept: for a guest "in this browser only", or not at all where the browser refuses.
     - **The editor** is a 640 px modal. At its top a sample of the page in the new colours, which stays there while the rest scrolls, so on a phone too it is in view whatever is changed (owner, 2026-12-30). Then the name, the

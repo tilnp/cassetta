@@ -13,7 +13,7 @@ import {
 } from "../test/handlers";
 import { renderAt, resetTab, showTab } from "../test/render";
 import { server } from "../test/server";
-import { chooseHere, readAgain } from "../theme/page";
+import { chooseHere, readAgain, saveHere } from "../theme/page";
 import { ADMIN_KEY, CHOICE_KEY } from "../theme/stored";
 import { themesKey } from "./themes";
 
@@ -85,6 +85,27 @@ describe("the admin's theme", () => {
     });
     expect(background()).toBe(MOSS);
     expect(copy()).toBeNull();
+  });
+
+  it("is named when it is one that a guest made in this browser, and a new one starts from its colors", async () => {
+    saveHere({ ...sunset, name: "Harbor" });
+    useStoredThemes();
+    renderAt("/settings/appearance");
+    const group = within(await themes());
+    expect(group.getAllByRole("radio").filter((r) => (r as HTMLInputElement).checked)).toEqual([]);
+    expect(group.queryByRole("radio", { name: "Harbor" })).toBeNull(); // it isn't theirs to edit or delete here
+    expect(screen.getByText(/Harbor/)).toHaveTextContent(
+      "This page has the colors of Harbor, a theme that was made in this browser without signing in, until you choose one.",
+    );
+    expect(background()).toBe("#101010");
+    await userEvent.click(screen.getByRole("button", { name: "New theme" }));
+    const editor = within(screen.getByRole("dialog"));
+    expect(editor.getByLabelText("Hex code")).toHaveValue("#101010");
+    await userEvent.click(editor.getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(group.getByRole("radio", { name: "Moss" }));
+    await drawn(MOSS);
+    expect(screen.queryByText(/Harbor/)).toBeNull();
   });
 
   it("is chosen on the server, and drawn once it is stored", async () => {
