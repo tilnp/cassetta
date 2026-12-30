@@ -113,7 +113,8 @@ func (w *warmer) Warm(context.Context) error {
 }
 
 // flaky passes requests to the fake LB, except: from request failFrom on (1-based; 0: never) it answers 400 (the
-// walk fails as upstream, after the retries); failCount fails the listen-count requests alike; hangUp
+// walk fails as upstream, after the retries); failCount fails the listen-count requests alike;
+// htmlCount answers them all with an HTML page; html is how many HTML pages it sends before each good answer; hangUp
 // closes every connection unanswered; from request blockFrom on it answers nothing until the client goes away,
 // signalling blocked once.
 type flaky struct {
@@ -121,6 +122,8 @@ type flaky struct {
 	n         atomic.Int64
 	failFrom  atomic.Int64
 	failCount atomic.Bool
+	htmlCount atomic.Bool
+	html      atomic.Int64
 	hangUp    atomic.Bool
 	blockFrom atomic.Int64
 	blocked   chan struct{}
@@ -146,6 +149,12 @@ func (h *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	from := h.failFrom.Load()
 	if from > 0 && n >= from || h.failCount.Load() && strings.HasSuffix(r.URL.Path, "/listen-count") {
 		http.Error(w, `{"code": 400, "error": "no"}`, http.StatusBadRequest)
+		return
+	}
+	if every := h.html.Load() + 1; every > 1 && n%every != 0 || h.htmlCount.Load() && strings.HasSuffix(r.URL.Path, "/listen-count") {
+		page := lbfake.HTMLPage(secret)
+		w.Header()["Content-Type"] = page.Header["Content-Type"]
+		_, _ = w.Write([]byte(page.Body))
 		return
 	}
 	h.next.ServeHTTP(w, r)

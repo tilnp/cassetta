@@ -115,6 +115,24 @@ func TestFullSyncCountFailureLeavesTheRunOK(t *testing.T) {
 	}
 }
 
+// HTML pages instead of the count, every time: the run is ok and unreconciled, and the warning says why.
+func TestFullSyncHTMLInsteadOfTheCount(t *testing.T) {
+	f := newFixture(t)
+	f.onLB(raw(day, "a", "A", "T"))
+	f.flaky.htmlCount.Store(true)
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncOK || run.Error != "" || run.Reconciled || run.Inserted != 1 {
+		t.Fatalf("run %+v", run)
+	}
+	line := logLine(t, f, "the sync is unreconciled: LB's listen-count failed")
+	if line["class"] != ClassUpstream || line["reason"] != "html instead of json" {
+		t.Fatalf("line %v", line)
+	}
+	if log := f.log.String(); strings.Contains(log, secret) || strings.Contains(log, "rob") {
+		t.Fatalf("the answer or the username is logged: %s", log)
+	}
+}
+
 // Only a full sync reconciles: a range or incremental sync sees part of the listens.
 func TestOnlyAFullSyncReconciles(t *testing.T) {
 	f := newFixture(t)

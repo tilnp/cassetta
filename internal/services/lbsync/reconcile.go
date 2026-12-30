@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -39,7 +40,7 @@ func (s *Service) reconcile(ctx context.Context, j *job) *persistence.Reconcilia
 	lb, err := s.lb.ListenCount(ctx, j.account.LBUsername)
 	if err != nil {
 		s.opts.Logger.WarnContext(ctx, "the sync is unreconciled: LB's listen-count failed", "run", j.id,
-			"class", errorClass(err))
+			"class", errorClass(err), "reason", lbclient.Reason(err))
 		return nil
 	}
 	local, err := s.store.CountListens(ctx, j.account.ID)

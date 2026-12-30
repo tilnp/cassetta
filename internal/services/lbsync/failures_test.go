@@ -2,7 +2,9 @@ package lbsync
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -74,6 +76,92 @@ func TestFailureClasses(t *testing.T) {
 				t.Fatalf("%s, %s: the username is logged: %s", c.name, mode, f.log)
 			}
 		}
+	}
+}
+
+// logLine is the log's only line with msg, decoded.
+func logLine(t *testing.T, f fixture, msg string) map[string]any {
+	t.Helper()
+	var found map[string]any
+	for line := range strings.Lines(f.log.String()) {
+		var l map[string]any
+		if err := json.Unmarshal([]byte(line), &l); err != nil {
+			t.Fatalf("%v: %s", err, line)
+		}
+		if l["msg"] != msg {
+			continue
+		}
+		if found != nil {
+			t.Fatalf("%q is logged twice: %s", msg, f.log)
+		}
+		found = l
+	}
+	if found == nil {
+		t.Fatalf("no line %q: %s", msg, f.log)
+	}
+	return found
+}
+
+// ADR-0017, amendment of 2026-12-30: "sync failed" says why it is upstream, in our own words; the other classes say it
+// themselves.
+func TestAFailedSyncLogsItsReason(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		answers []lbfake.Response
+		class   string
+		reason  any
+	}{
+		{"html", times(lbclient.MaxTotalAttempts, lbfake.HTMLPage(secret)), ClassUpstream, "html instead of json"},
+		{"403", times(lbclient.MaxAttempts, lbfake.Response{Status: http.StatusForbidden, Body: secret}), ClassUpstream, "status 403"},
+		{"404", times(1, lbfake.Response{Status: http.StatusNotFound, Body: secret}), ClassUserNotFound, nil},
+	} {
+		for _, mode := range []persistence.SyncMode{persistence.SyncIncremental, persistence.SyncFull} {
+			t.Run(c.name+", "+string(mode), func(t *testing.T) {
+				f := newFixture(t)
+				f.onLB(raw(day, "a", "A", "T"))
+				f.fake.Enqueue(c.answers...)
+				run := f.sync(t, Request{Mode: mode})
+				if run.Status != persistence.SyncFailed || run.Error != c.class || run.Fetched != 0 {
+					t.Fatalf("run %+v, want %s", run, c.class)
+				}
+				line := logLine(t, f, "sync failed")
+				if line["class"] != c.class || line["reason"] != c.reason || line["level"] != "WARN" {
+					t.Fatalf("line %v, want the class %s and the reason %v", line, c.class, c.reason)
+				}
+				if log := f.log.String(); strings.Contains(log, secret) || strings.Contains(log, "rob") || strings.Contains(log, "Verifying") {
+					t.Fatalf("the answer or the username is logged: %s", log)
+				}
+			})
+		}
+	}
+}
+
+// HTML pages in the middle of a sync, before several of its pages and the listen-count, change nothing: every listen is
+// stored, none counted twice.
+func TestHTMLPagesInTheMiddleOfASync(t *testing.T) {
+	for _, mode := range []persistence.SyncMode{persistence.SyncIncremental, persistence.SyncFull} {
+		t.Run(string(mode), func(t *testing.T) {
+			f := newFixture(t)
+			for i := range 7 { // several pages; two listens share a second across a page boundary
+				f.onLB(raw(time.Duration(i/2+1)*day, fmt.Sprintf("m%d", i), "A", fmt.Sprintf("T%d", i)))
+			}
+			f.flaky.html.Store(3) // three HTML pages before every good answer
+			run := f.sync(t, Request{Mode: mode})
+			if run.Status != persistence.SyncOK || run.Error != "" || run.Fetched != 7 || run.Inserted != 7 || run.Updated != 0 || run.Vanished != 0 {
+				t.Fatalf("run %+v, want ok with 7 fetched and new", run)
+			}
+			if mode == persistence.SyncFull && (!run.Reconciled || run.Mismatch || run.LBCount != 7 || run.LocalCount != 7) {
+				t.Fatalf("run %+v, want 7 of 7 reconciled", run)
+			}
+			got := sqlStrings(t, f.db, "SELECT recording_msid FROM listens ORDER BY recording_msid")
+			if !slices.Equal(got, []string{"m0", "m1", "m2", "m3", "m4", "m5", "m6"}) {
+				t.Fatalf("stored %v", got)
+			}
+			if good, all := len(f.fake.Requests()), int(f.flaky.n.Load()); good < 4 || all != 4*good {
+				t.Fatalf("%d requests for %d good answers, want 4 each and several pages", all, good)
+			}
+			noViolations(t, f)
+		})
 	}
 }
 
