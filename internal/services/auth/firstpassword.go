@@ -42,11 +42,8 @@ func (s *Service) SetFirstPassword(ctx context.Context, client, code, pw string)
 		s.log.WarnContext(ctx, "wrong setup code")
 		return Issued{}, errWrongCode
 	}
-	var rule *password.RuleError
-	if err := password.Check(pw); errors.As(err, &rule) {
-		return Issued{}, &errs.ValidationError{Fields: []errs.FieldError{{Path: "/password", Rule: rule.Rule}}}
-	} else if err != nil {
-		return Issued{}, fmt.Errorf("auth: check the first password: %w", err)
+	if err := checkNew("/password", pw); err != nil {
+		return Issued{}, err
 	}
 	h, err := s.hashInSlot(ctx, pw)
 	if err != nil {
@@ -62,6 +59,17 @@ func (s *Service) SetFirstPassword(ctx context.Context, client, code, pw string)
 	s.codeBackoff.Succeed(client)
 	s.log.InfoContext(ctx, "the admin password is set, and the admin signed in")
 	return is, nil
+}
+
+// checkNew applies the rules for a new password: one that breaks a rule is a *errs.ValidationError naming path.
+func checkNew(path, pw string) error {
+	var rule *password.RuleError
+	if err := password.Check(pw); errors.As(err, &rule) {
+		return &errs.ValidationError{Fields: []errs.FieldError{{Path: path, Rule: rule.Rule}}}
+	} else if err != nil {
+		return fmt.Errorf("auth: check the new password: %w", err)
+	}
+	return nil
 }
 
 // setupOpen is nil while the first password is still to be set, and errs.ErrConflict from then on.

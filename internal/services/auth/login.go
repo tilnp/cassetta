@@ -36,7 +36,7 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 		s.log.WarnContext(ctx, "login rate limited", "retryAfterSeconds", int(wait.Round(time.Second)/time.Second))
 		return Issued{}, &errs.RateLimitedError{RetryAfter: wait}
 	}
-	h, ok, err := s.check(ctx, pw)
+	h, ok, err := s.check(ctx, pw, nil)
 	if err != nil {
 		return Issued{}, err
 	}
@@ -60,8 +60,9 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 
 // check verifies pw against the stored hash in a verification slot, and returns that hash if it is right. A password that is empty,
 // longer than password.MaxChars characters once normalized (NFC, ADR-0015), or that can't be normalized is refused without
-// spending one; an older hash may be of a password shorter than password.MinChars, so that isn't checked here.
-func (s *Service) check(ctx context.Context, pw string) (password.Hash, bool, error) {
+// spending one; an older hash may be of a password shorter than password.MinChars, so that isn't checked here. If pw is right, then (nil: nothing)
+// runs in the same slot, and its error is check's.
+func (s *Service) check(ctx context.Context, pw string, then func() error) (password.Hash, bool, error) {
 	if pw == "" || len(pw) > password.MaxBytes {
 		return password.Hash{}, false, nil
 	}
@@ -79,7 +80,13 @@ func (s *Service) check(ctx context.Context, pw string) (password.Hash, bool, er
 		return password.Hash{}, false, err
 	}
 	defer func() { <-s.slots }()
-	return h, s.verify(h, pw), nil
+	if !s.verify(h, pw) {
+		return password.Hash{}, false, nil
+	}
+	if then != nil {
+		err = then()
+	}
+	return h, true, err
 }
 
 // passwordAndSlot reads the stored hash and takes a verification slot, which the caller gives back, both within verifyWait. With an error
