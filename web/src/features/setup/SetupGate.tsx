@@ -5,8 +5,8 @@ import { useSession } from "../../api/session";
 import { useSetupStatus } from "../../api/setup";
 
 // Settings stays open, every page of it: signing out lives only there (docs/design.md), and an admin must always be
-// able to sign out.
-const OPEN = new Set(["/setup", "/login", "/settings"]);
+// able to sign out. About too, with the version to name in a bug report.
+const OPEN = new Set(["/setup", "/login", "/settings", "/about"]);
 const open = (path: string) => OPEN.has(path) || path.startsWith("/settings/");
 
 // SetupGate leads everyone through the first-run setup until it is done (ADR-0015): to /setup from every page while no password is set, and

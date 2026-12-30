@@ -225,8 +225,8 @@ describe("after a restore", () => {
   it("does so on every page, not only where the restore was started", async () => {
     useSession("admin");
     useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
-    const { client } = renderAt("/settings/info");
-    await screen.findByRole("heading", { name: "Info" });
+    const { client } = renderAt("/about");
+    await screen.findByRole("heading", { name: "About" });
     client.setQueryData(["stats", "totals"], { plays: 1 });
     act(() => {
       client.setQueryData(restoreKey, restore({ listens: 100 }));

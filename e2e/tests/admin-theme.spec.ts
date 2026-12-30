@@ -108,7 +108,7 @@ test("the admin's own theme is on their other device, and in no answer to a gues
       ),
     );
   });
-  for (const path of ["/", "/rewind", "/rewind/2023", "/settings/appearance", "/settings/info"]) {
+  for (const path of ["/", "/rewind", "/rewind/2023", "/settings/appearance", "/about"]) {
     await guest.goto(path);
     await guest.waitForLoadState("networkidle");
   }
@@ -165,7 +165,7 @@ for (const [theme, want] of [
   test(`the shade behind a modal: ${theme}`, async ({ page }) => {
     await signIn(page); // a guest has no Show more
     await choose(page, theme);
-    await page.goto("/settings/info");
+    await page.goto("/about");
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("cassetta.admin-theme")))
       .toBe(JSON.stringify(theme));

@@ -16,6 +16,13 @@ test.describe("on a desktop", () => {
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(800);
     const banner = await page.getByRole("banner").boundingBox();
     expect(banner).toMatchObject({ x: 0, y: 0, width: 64 });
+
+    // Settings and About at the bottom, 8 px apart, About last.
+    const settings = await nav.getByRole("link", { name: "Settings" }).boundingBox();
+    const about = await nav.getByRole("link", { name: "About" }).boundingBox();
+    expect(about).toMatchObject({ x: settings?.x, width: 40, height: 40 });
+    expect((about?.y ?? 0) - (settings?.y ?? 0)).toBe(48);
+    expect(800 - (about?.y ?? 0) - 40).toBe(12);
   });
 });
 
@@ -27,9 +34,23 @@ test.describe("on a phone", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByText("Settings")).toBeVisible();
     await expect(nav.getByText("Home")).toBeVisible();
+    await expect(nav.getByText("About")).toBeVisible();
     const box = await nav.boundingBox();
     expect(box).toMatchObject({ x: 0, width: 390 });
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(844);
+
+    // About is the last one, right of Settings, and all are as wide.
+    const tiles = await Promise.all(
+      (await nav.getByRole("link").all()).map(async (a) => ({
+        name: await a.textContent(),
+        box: await a.boundingBox(),
+      })),
+    );
+    expect(tiles.slice(-2).map(({ name }) => name)).toEqual(["Settings", "About"]);
+    for (const [i, { box }] of tiles.entries()) {
+      expect(box?.width).toBeCloseTo(390 / tiles.length, 0);
+      expect(box?.x).toBeCloseTo((i * 390) / tiles.length, 0);
+    }
 
     const banner = await page.getByRole("banner").boundingBox();
     expect(banner).toMatchObject({ x: 0, y: 0, width: 390 });

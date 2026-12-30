@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 
 import type { Schemas } from "../api/client";
 import { useViewer } from "../api/viewer";
-import { BarsIcon, RewindIcon, SlidersIcon } from "./icons";
+import { BarsIcon, InfoIcon, RewindIcon, SlidersIcon } from "./icons";
 
 interface Item {
   to: string;
@@ -17,7 +17,7 @@ interface Item {
 }
 
 // The main navigation (docs/design.md): at most five items, the same on the rail and the phone's bottom bar. Every viewer
-// has Home and Settings; Rewind shows to those who may open a kind of it. Signing in and out and the import live in Settings,
+// has Home, Settings and About; Rewind shows to those who may open a kind of it. Signing in and out and the import live in Settings,
 // so Settings is also the current item on pages under it.
 const items: Item[] = [
   { to: "/", label: "Home", Icon: BarsIcon, current: (path) => path === "/" },
@@ -33,6 +33,13 @@ const items: Item[] = [
     label: "Settings",
     Icon: SlidersIcon,
     current: (path) => path.startsWith("/settings") || path.startsWith("/import"),
+    utility: true,
+  },
+  {
+    to: "/about",
+    label: "About",
+    Icon: InfoIcon,
+    current: (path) => path === "/about",
     utility: true,
   },
 ];

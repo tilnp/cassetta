@@ -15,7 +15,6 @@ import { AppearanceCard } from "./AppearanceCard";
 import { CoverArtCard } from "./CoverArtCard";
 import { DataCard } from "./DataCard";
 import { GuestAccessCard } from "./GuestAccessCard";
-import { InfoCard } from "./InfoCard";
 import { PasswordCard } from "./PasswordCard";
 import { RewindCardsCard } from "./RewindCardsCard";
 import { ScheduleCard } from "./ScheduleForm";
@@ -36,12 +35,10 @@ const ADMIN: readonly Section[] = [
   { id: "rewind", label: "Rewind" },
   { id: "cover-art", label: "Cover art" },
   { id: "data", label: "Data" },
-  { id: "info", label: "Info" },
 ];
 const GUEST: readonly Section[] = [
   { id: "appearance", label: "Appearance" },
   { id: "sign-in", label: "Sign in" },
-  { id: "info", label: "Info" },
 ];
 const KNOWN = new Set([...ADMIN, ...GUEST].map(({ id }) => id));
 
@@ -98,7 +95,6 @@ const PAGES: Record<string, () => ReactNode> = {
   sync: () => <WithSettings render={(s) => <SyncCard settings={s} />} />,
   schedule: () => <WithSettings render={(s) => <ScheduleCard settings={s} />} />,
   data: () => <DataCard />,
-  info: () => <InfoCard />,
   account: () => (
     <>
       <WithSettings render={(s) => <LbAccountSection settings={s} />} />
@@ -134,7 +130,6 @@ function SignInTab({ login, onSubmit }: SignIn) {
 const GUEST_PAGES: Record<string, (signIn: SignIn) => ReactNode> = {
   appearance: () => <AppearanceCard />,
   "sign-in": (signIn) => <SignInTab {...signIn} />,
-  info: () => <InfoCard />,
 };
 
 // Layout is the settings' two columns (docs/design.md, Settings): the tabs' index at the left from 1024 px (a row
@@ -159,7 +154,7 @@ function Layout({
 }
 
 // SettingsPage is for everyone (docs/design.md, Settings): one tabbed layout, a page per tab, the admin's tabs or a
-// guest's (Appearance, Sign in, Info). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
+// guest's (Appearance, Sign in). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
 // at an admin-only address goes to Sign in, which comes back to it; the admin at Sign in goes where it would lead.
 // Just signed in there, the admin stays on the tab until the form leads on (to ?next=, or to setup while it isn't
 // done): one navigation, as on /login. Only at the address the form was sent at: once the form has led on, a

@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: From Settings › Info, or `docker exec cassetta /cassetta version`
+      description: From the About page (Settings › Info up to 0.6), or `docker exec cassetta /cassetta version`
     validations:
       required: true
   - type: input

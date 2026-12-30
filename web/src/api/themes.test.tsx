@@ -62,7 +62,7 @@ describe("the admin's theme", () => {
   it("is every page's, over what this browser had chosen, and kept for the next first paint", async () => {
     chooseHere("moss");
     useStoredThemes({ active: "sand" });
-    renderAt("/settings/info");
+    renderAt("/about");
     await drawn(SAND);
     expect(copy()).toBe('"sand"');
     expect(localStorage.getItem(CHOICE_KEY)).toBe("moss"); // for the guest this browser may be again
@@ -70,7 +70,7 @@ describe("the admin's theme", () => {
 
   it("can be one of their own, whose colors alone are kept here", async () => {
     useStoredThemes({ active: sunset.id, own: [sunset] });
-    renderAt("/settings/info");
+    renderAt("/about");
     await drawn("#101010");
     expect(JSON.parse(copy() ?? "")).toEqual(colors);
   });
@@ -231,7 +231,7 @@ describe("the admin's theme", () => {
 
   it("follows a change on another device when the tab is looked at again, and a restore", async () => {
     const { stored } = useStoredThemes({ active: "sand" });
-    const { client } = renderAt("/settings/info");
+    const { client } = renderAt("/about");
     await drawn(SAND);
     stored.active = "moss";
     showTab(false);
@@ -244,7 +244,7 @@ describe("the admin's theme", () => {
 
   it("is the server's again after another tab's change, also when the server says the same as before", async () => {
     useStoredThemes({ active: "moss" });
-    renderAt("/settings/info");
+    renderAt("/about");
     await drawn(MOSS);
     localStorage.setItem(ADMIN_KEY, '"sand"'); // another tab chose it; then another device chose Moss again
     act(readAgain); // what followThemes does then
