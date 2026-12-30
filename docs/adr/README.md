@@ -16,7 +16,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0009](0009-track-and-release-identity.md) | Track and release identity | Accepted (amended: album artist of a multi-artist string) |
 | [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted (amended: more edition, EP and bonus tags; long runs of combining marks; dashes after leading feat. parts; every feat. fix in the shared parser; how a key change reaches a database) |
 | [0011](0011-staged-edits.md) | Staged edits, Apply is final | Parked, not built |
-| [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art, Rewind; no calendar periods for guests) |
+| [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art, Rewind; no calendar periods for guests; About, the username) |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark; limits on a request; Rewind) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests; Rewind's periods; no calendar periods for guests; the same timezone again) |
 | [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter; a restore keeps the sessions; guest access to Rewind; the cards of Rewind; the password in the database, set with a code from the log; changing it in Settings) |
@@ -36,7 +36,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3, from 0.5 to 0.4, from 0.6 to 0.5, and from 0.7 to 0.6; themes) |
 | [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: planned for v0.7.0; amended: themes) |
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
-| [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted (amended: the checks run in parts) |
+| [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted (amended: the checks run in parts; the notes on the About page) |
 | [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted (amended: the admin chooses the cards) |
 | [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards; the running week or month; no calendar periods in the statistics API) |
 | [0035](0035-themes.md) | Themes | Accepted |

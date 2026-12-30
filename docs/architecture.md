@@ -198,10 +198,10 @@ Tailwind 4 over design tokens ([design.md](design.md)): CSS variables in `src/st
 Tailwind's palette is switched off, so a color utility can only name a token, and a test checks every token's WCAG
 AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
 bundled CSS. `AppShell` is the frame of every page ([design.md](design.md)): skip link, the header (banner) with the brand
-mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main; no footer (Settings ›
-Info shows the version from the bootstrap element). Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview,
+mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main; no footer (the
+About page shows the version from the bootstrap element). Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview,
 `/login`, `/setup`, `/settings/<tab>` (the admin's tabs or a guest's; Data holds the import, `/import` redirects
-there, keeping `?job=`); any other path is the not-found page (the server serves the shell for every non-API path).
+there, keeping `?job=`), `/about` (`/settings/info` until 0.6, which redirects there); any other path is the not-found page (the server serves the shell for every non-API path).
 Each page's `Page` sets its one h1 and the document title. `src/components/ViewState.tsx` renders the view states
 (ADR-0005): `QueryView` shows a query's skeleton (inside `aria-busy`, with a `role=status` naming what loads), its
 error (`ErrorView`: unauthorized with a sign-in link back, not-found, offline, busy, 429 with Retry-After, or the
@@ -217,12 +217,14 @@ and out in between. The tabs of a browser also tell each other at once (`src/api
 the others drop every answer without waiting for a check, one still on its way too, and after every notice they ask the server for the session. Answers are dropped by resetting their queries, which empties the
 views that show them; removing them would leave a view that doesn't render again with what it held. `/settings` is for everyone: a guest gets the display
 theme and a sign-in link, the admin every section plus Data (the import)
-and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
+and Account (sign out); the navigation holds Home, Rewind (if the viewer may open a kind of it), Settings and About. `RequireAdmin` sends a guest at an admin page to
 `/login?next=…` (a `next` that isn't a path of the app, or is `/login` itself, goes home); the server enforces the role anyway (ADR-0015).
 **Themes** (ADR-0035) are in `src/theme/`: the built-in ones, the calculation of every colour token from six colours, the contrast check, what the browser keeps (`stored.ts`), theme files (`file.ts`), and
 the state all of it shares while the page is open (`page.ts`, which also follows the browser's other tabs). `boot.ts` is a script of its own, built as a classic one by the plugin `themeBoot` in
 `web/vite.config.ts` and put into the page's head: it sets the colours before the first paint. The admin's themes come from `src/api/themes.ts`, in a query of their own that the layout starts; a
 change writes custom properties and asks for no statistic again. On the server the rules are in `internal/domain/theme`, the setting in `internal/services/settings`.
+**The release notes** on the About page (`src/features/about/`) are the running version's section of `CHANGELOG.md`. `changelog.ts` reads it when Vite builds the page (the plugin `aboutNotes`, given the version in `CASSETTA_BUILD_VERSION`, which
+only the Dockerfile sets) into headings, paragraphs, lists, code and links, and refuses markup it doesn't know; the page's head carries them as JSON in `cassetta-release-notes`, and `NewIn.tsx` draws them. A bundle built for another version than the server's shows none.
 `SetupGate` sends everybody to `/setup` while no password is set (`passwordNeeded` of `GET /api/setup`), where `FirstPasswordPage` takes the code and the password. After that, until the setup is
 complete, it sends the admin to `/setup` and a guest to `/login`, except from `/login` and `/settings` (signing
 out lives only in Settings, so it stays reachable); signing in while setup isn't done leads to `/setup` whatever

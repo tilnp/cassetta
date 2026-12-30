@@ -31,6 +31,8 @@ Themes, and a shorter installation: no password hash to make, no variable to fil
   backup, as before. Without the code nobody else can take over a new installation. Over plain HTTP the page warns you before you type anything.
 - **Change the password in Settings › Account.** Enter the current one and a new one: all other devices are signed out, and this browser stays signed in. Wrong passwords there are slowed down
   together with failed sign-ins.
+- **An About page,** for you and your guests, with its own icon after Settings. It has what Settings › Info had, and what is new in the version you run. Your old bookmark of
+  Settings › Info leads there.
 - **`cassetta set-password`** sets a new password, also while Cassetta runs, and signs everybody out. It is the way back if you forgot it.
 - **In the API:** `POST /api/setup/password`, `PUT /api/settings/password`, and `passwordNeeded` and `secureCookies` in `GET /api/setup`. For the admin's
   themes `GET` and `POST /api/settings/themes`, `PUT` and `DELETE /api/settings/themes/{themeId}`, and `PUT /api/settings/theme`.

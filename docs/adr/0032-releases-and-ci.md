@@ -1,6 +1,7 @@
 # 0032. Releases, CI and their supply chain
 
-- **Status:** Accepted; amended 2026-12-29 (the checks of a pull request run in parts)
+- **Status:** Accepted; amended 2026-12-29 (the checks of a pull request run in parts) and 2026-12-30 (see
+  [Amendment](#amendment-2026-12-30-the-notes-on-the-about-page))
 - **Date:** 2026-12-24
 
 ## Context
@@ -108,3 +109,13 @@ weakness of a running Cassetta. It is updated by hand: the `Dockerfile` together
   built or tested, an rc is required.
 - An image can't be traced to its build with a signature. A build attestation is an idea for after v0.1.0
   ([#122](https://github.com/tilnp/cassetta/issues/122)).
+
+## Amendment (2026-12-30): the notes on the About page
+
+Owner decision for the About page (#179). It shows what the running version changed: the section of `CHANGELOG.md` that the release's notes are made of, chosen the same way (an rc's own section, else
+`[Unreleased]`).
+
+- **Built in.** The image's build gives the web app its version and the changelog; the page carries the section as data. Nothing is fetched, from GitHub or from anywhere else (ADR-0020).
+- **Without "Before you upgrade",** since guests read the page too.
+- **Never as HTML.** Our own code reads the few forms of Markdown the changelog uses and fails the build on others, which `make check` tries for every section.
+- **A development build** has no such section and shows none. `make docker-test` builds an rc's version, so that the page is checked in the image.
