@@ -15,6 +15,7 @@ import { RewindLanding, RewindPage } from "./features/rewind/RewindPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
 import { SetupRoute } from "./features/setup/SetupRoute";
+import { Shortcuts } from "./shortcuts/Shortcuts";
 
 // The import is Settings › Data (owner, PR #11; its own page since 2026-12-15); /import stays as an alias, keeping its
 // ?job=.
@@ -29,11 +30,14 @@ function Layout() {
   useFollowRestore();
   useFollowThemes();
   return (
-    <AppShell nav={<Nav />}>
-      <SetupGate>
-        <Outlet />
-      </SetupGate>
-    </AppShell>
+    <>
+      <AppShell nav={<Nav />}>
+        <SetupGate>
+          <Outlet />
+        </SetupGate>
+      </AppShell>
+      <Shortcuts />
+    </>
   );
 }
 
