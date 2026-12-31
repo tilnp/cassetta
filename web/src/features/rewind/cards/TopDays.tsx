@@ -1,5 +1,5 @@
 import type { Schemas } from "../../../api/client";
-import { formatCount } from "../../../format";
+import { Counts } from "../../../motion/Count";
 import { formatDay } from "../../../timeframes";
 import { plays } from "../../home/TopList";
 import { RewindCard, type Room } from "../Collage";
@@ -8,7 +8,7 @@ import { ems, fits } from "../fit";
 // TopDays are the three days with the most plays, with their weekday where it has room, and the longest run of days with a listen.
 export function TopDays({ topDays, room }: { topDays: Schemas["RewindTopDays"]; room: Room }) {
   const { days, streak } = topDays;
-  const length = `${formatCount(streak.days)} ${streak.days === 1 ? "day" : "days"}`;
+  const length = <Counts parts={[streak.days, streak.days === 1 ? " day" : " days"]} />;
   const { first, last } = streak;
   const column = room.wide ? (room.inner - 2) / 2 : room.inner;
   const weekday = days.every((d) =>

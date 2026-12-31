@@ -1,5 +1,6 @@
 import type { Schemas } from "../../../api/client";
 import { formatCount } from "../../../format";
+import { Count } from "../../../motion/Count";
 import { plays } from "../../home/TopList";
 import { RewindCard, type Room } from "../Collage";
 import { ems } from "../fit";
@@ -46,13 +47,13 @@ export function Discoveries({
                 <span className="sr-only">New </span>
                 {discoveries[key] === 1 ? one : `${one}s`}
               </dt>
-              <dd
+              <Count
+                as="dd"
                 data-figure
+                value={discoveries[key]}
                 className="order-first leading-7 font-semibold tracking-tight"
                 style={{ fontSize: `${size.toFixed(3)}rem` }}
-              >
-                {formatCount(discoveries[key])}
-              </dd>
+              />
             </div>
           ))}
         </dl>
