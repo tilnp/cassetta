@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { useLocation, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
+import { Shortcuts } from "../../shortcuts/Shortcuts";
 import { viewer as viewerOf } from "../../test/handlers";
 import { renderAt } from "../../test/render";
+import { press, said } from "../../test/shortcuts";
 import { parseTimeframe } from "../../timeframes";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
 
@@ -214,5 +216,85 @@ describe("PickerSkeleton", () => {
     expect(row).toHaveAttribute("inert");
     expect(row?.querySelectorAll("input")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull(); // hidden from assistive technology
+  });
+});
+
+describe("the shortcuts for the time frame", () => {
+  const open = (timeframe: string, viewer = admin) =>
+    renderAt(
+      `/?timeframe=${timeframe}`,
+      <>
+        <Picker viewer={viewer} />
+        <Shortcuts />
+      </>,
+      "guest",
+    );
+  const at = () => address().textContent.replace("/?timeframe=", "");
+
+  it("lead from Day to All and back, one at a time, and say each by its full name", () => {
+    open("last-24-hours");
+    const there = [
+      ["last-7-days", "Last 7 days"],
+      ["last-30-days", "Last 30 days"],
+      ["last-365-days", "Last 365 days"],
+      ["all-time", "All time"],
+    ];
+    for (const [kind, name] of there) {
+      expect(press("overview.next")).toBe(false);
+      expect([at(), said()]).toEqual([kind, name]);
+    }
+    const back = [...there.slice(0, -1).reverse(), ["last-24-hours", "Last 24 hours"]];
+    for (const [kind, name] of back) {
+      expect(press("overview.previous")).toBe(false);
+      expect([at(), said()]).toEqual([kind, name]);
+    }
+    expect(document.body).toHaveFocus();
+  });
+
+  it.each([
+    ["overview.previous", "last-24-hours"],
+    ["overview.next", "all-time"], // Custom follows, but has dates to enter
+    ["overview.next", "custom"],
+  ] as const)("%s stays at %s", (id, end) => {
+    open(end);
+    expect(press(id)).toBe(false);
+    expect(at()).toBe(end);
+    expect(said()).toBe("");
+  });
+
+  it("lead back from a custom range to the last of the others, without its dates", () => {
+    open("custom&from=2025-03-01&to=2025-03-31");
+    press("overview.previous");
+    expect(at()).toBe("all-time");
+  });
+
+  it("skip what a guest may not use", () => {
+    open("last-365-days", guest(["last-7-days", "last-365-days", "custom"]));
+    press("overview.previous");
+    expect(at()).toBe("last-7-days");
+  });
+
+  it.each([
+    ["one time frame", ["all-time"]],
+    ["none", []],
+    ["only a custom range", ["custom"]],
+  ] as const)("don't exist for a guest with %s", (_, kinds) => {
+    open(kinds[0] ?? "all-time", guest([...kinds]));
+    expect(press("overview.previous")).toBe(true);
+    expect(press("overview.next")).toBe(true);
+  });
+
+  it("lead from a custom range to the only other one, and not back", () => {
+    open("custom", guest(["last-30-days", "custom"]));
+    press("overview.previous");
+    expect(at()).toBe("last-30-days");
+    expect(press("overview.next")).toBe(true);
+    expect(at()).toBe("last-30-days");
+  });
+
+  it("leave the arrow keys to the range's fields", () => {
+    open("custom");
+    expect(press("overview.previous", {}, screen.getByLabelText("From"))).toBe(true);
+    expect(at()).toBe("custom");
   });
 });
