@@ -233,8 +233,8 @@ Press <kbd>?</kbd> on any page for a list of the shortcuts you have there. The b
 | Rewind | <kbd>→</kbd> | Next period |
 | Rewind | <kbd>Shift</kbd> + <kbd>←</kbd> | Shorter period, such as a month of a year |
 | Rewind | <kbd>Shift</kbd> + <kbd>→</kbd> | Longer period, such as the month of a week |
-| Settings | <kbd>Shift</kbd> + <kbd>↑</kbd> | Previous section |
-| Settings | <kbd>Shift</kbd> + <kbd>↓</kbd> | Next section |
+| Settings | <kbd>←</kbd> | Previous section |
+| Settings | <kbd>→</kbd> | Next section |
 | Always, also when they are off | <kbd>Esc</kbd> | Close what is open |
 | Always, also when they are off | <kbd>Enter</kbd> | Press the focused button, or send the form you are in |
 

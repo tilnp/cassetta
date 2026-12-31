@@ -42,8 +42,6 @@ function listed(): Record<string, [string, string][]> {
 const PRINTED: Record<string, string> = {
   ArrowLeft: "←",
   ArrowRight: "→",
-  ArrowUp: "↑",
-  ArrowDown: "↓",
   Escape: "Esc",
 };
 const row = (s: Pick<Shortcut, "key" | "shift" | "text">): [string, string] => [
@@ -133,7 +131,7 @@ describe("the list of the keyboard shortcuts", () => {
     await open();
     const keys = [...dialog().querySelectorAll("kbd .sr-only")].map((k) => k.textContent);
     expect(new Set(keys)).toEqual(
-      new Set(["Question mark", "Left arrow", "Right arrow", "Up arrow", "Down arrow", "Escape"]),
+      new Set(["Question mark", "Left arrow", "Right arrow", "Escape"]),
     );
   });
 

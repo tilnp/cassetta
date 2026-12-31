@@ -1,5 +1,5 @@
 import { notifyManager } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
@@ -565,7 +565,7 @@ describe("the shortcuts for the tabs", () => {
   };
 
   it.each(["admin", "guest"] as const)(
-    "lead the %s down every tab and up again, with the focus on its link",
+    "lead the %s through every section and back, with the focus on its link",
     async (role) => {
       useSession(role);
       useSettings();
@@ -594,16 +594,22 @@ describe("the shortcuts for the tabs", () => {
     },
   );
 
-  it("leave radio buttons their own keys, and plain up and down the page's scrolling", async () => {
+  it("leave radio buttons and text fields their own keys, and up and down the page's scrolling", async () => {
     useSession("guest");
     await open("/settings/appearance");
     const theme = (await screen.findAllByRole("radio"))[0] as HTMLElement;
     theme.focus();
     expect(press("settings.next")).toBe(true);
     theme.blur();
-    expect(press("settings.next", { shiftKey: false })).toBe(true);
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"])
+      expect(fireEvent.keyDown(document.body, { key, shiftKey: true })).toBe(true);
+    for (const key of ["ArrowUp", "ArrowDown"])
+      expect(fireEvent.keyDown(document.body, { key })).toBe(true);
     expect(address()).toHaveTextContent(/appearance$/);
     expect(press("settings.next")).toBe(false);
+    expect(address()).toHaveTextContent(/sign-in$/);
+    (await screen.findByLabelText("Password")).focus();
+    expect(press("settings.previous")).toBe(true);
     expect(address()).toHaveTextContent(/sign-in$/);
   });
 });

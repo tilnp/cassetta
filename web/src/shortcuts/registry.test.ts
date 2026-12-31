@@ -22,8 +22,8 @@ describe("the registry of keyboard shortcuts", () => {
       "rewind.next": "arrowright",
       "rewind.shorter": "Shift+arrowleft",
       "rewind.longer": "Shift+arrowright",
-      "settings.previous": "Shift+arrowup",
-      "settings.next": "Shift+arrowdown",
+      "settings.previous": "arrowleft",
+      "settings.next": "arrowright",
     });
   });
 
@@ -53,8 +53,6 @@ it("is what the guide says", () => {
   const names: Record<string, string> = {
     ArrowLeft: "←",
     ArrowRight: "→",
-    ArrowUp: "↑",
-    ArrowDown: "↓",
     Escape: "Esc",
   };
   const row = (where: string, s: { key: string; shift?: boolean; text: string }) => {

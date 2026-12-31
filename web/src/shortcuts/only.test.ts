@@ -20,9 +20,10 @@ it("has one key listener for the whole page, besides the Esc of the info buttons
   ).toEqual(["components/InfoButton.tsx", "./Shortcuts.tsx"]);
 });
 
-// What scrolls sideways must keep the arrow keys while it has the focus. Settings has no shortcut on left and right, so its row of tabs does. Another such
-// area where they are shortcuts needs a rule of its own (rules.ts), with tests, before it is added here.
-it("has one area that scrolls sideways, where left and right are no shortcuts", () => {
+// What scrolls sideways must keep the arrow keys while it has the focus. The one exception is the row of sections in Settings, on a phone: left and right open
+// the section beside, and the row brings that into view (e2e/tests/settings-index.spec.ts). Another such area where they are shortcuts needs a rule of its own
+// (rules.ts), with tests, before it is added here.
+it("has one area that scrolls sideways, whose arrows bring each part of it into view", () => {
   expect(having(/overflow-(x-)?(auto|scroll)|overflow(-x)?:[^;]*(auto|scroll)/)).toEqual([
     "features/settings/SectionIndex.tsx",
   ]);

@@ -13,8 +13,6 @@ export const SWITCH = { pathname: "/settings/appearance", hash: "#keyboard-short
 const KEYS: Record<string, readonly [string, string]> = {
   ArrowLeft: ["←", "Left arrow"],
   ArrowRight: ["→", "Right arrow"],
-  ArrowUp: ["↑", "Up arrow"],
-  ArrowDown: ["↓", "Down arrow"],
   Escape: ["Esc", "Escape"],
   "?": ["?", "Question mark"],
 };
