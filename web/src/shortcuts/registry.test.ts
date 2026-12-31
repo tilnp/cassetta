@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+
 import type { Schemas } from "../api/client";
 import { viewer } from "../test/handlers";
-import { PLACES, SHORTCUTS, shortcutsOf } from "./registry";
+import { ALWAYS, PLACES, SHORTCUTS, shortcutsOf } from "./registry";
 
 const chord = (s: { key: string; shift?: boolean }) =>
   `${s.shift ? "Shift+" : ""}${s.key.toLowerCase()}`;
@@ -41,6 +43,36 @@ describe("the registry of keyboard shortcuts", () => {
   it("has every letter in lower case: Caps Lock makes no difference, Shift would", () => {
     for (const { key } of SHORTCUTS) if (key.length === 1) expect(key).toBe(key.toLowerCase());
   });
+});
+
+// The guide's table (docs/usage.md, Keyboard shortcuts) has the same rows in the same order.
+it("is what the guide says", () => {
+  const guide = readFileSync("../docs/usage.md", "utf8");
+  const section = guide.split("\n## Keyboard shortcuts\n")[1]?.split("\n## ")[0] ?? "";
+  const rows = section.split("\n").filter((line) => line.startsWith("|") && line.includes("<kbd>"));
+  const names: Record<string, string> = {
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    Escape: "Esc",
+  };
+  const row = (where: string, s: { key: string; shift?: boolean; text: string }) => {
+    const key = names[s.key] ?? (s.key.length === 1 ? s.key.toUpperCase() : s.key);
+    const keys = [...(s.shift ? ["Shift"] : []), key].map((k) => `<kbd>${k}</kbd>`).join(" + ");
+    return `| ${where} | ${keys} | ${s.text} |`;
+  };
+  expect(rows).toEqual([
+    ...PLACES.flatMap(({ place, title }) =>
+      SHORTCUTS.filter((s) => s.place === place).map((s) => row(title, s)),
+    ),
+    ...ALWAYS.map((s) => row("Always, also when they are off", s)),
+  ]);
+});
+
+// Enter confirms only through the focused button or the form. A shortcut on it could start a restore or delete something (ADR-0036).
+it("has no shortcut on a key that confirms, closes or moves the focus", () => {
+  for (const { key } of SHORTCUTS) expect(["Enter", "Escape", " ", "Tab"]).not.toContain(key);
 });
 
 describe("which shortcuts a viewer has", () => {

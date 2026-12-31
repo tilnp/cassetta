@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 
 import { dataDir, lbUser } from "../playwright.config";
-import { csrf, runs, setPassword, signIn } from "../tests/helpers";
+import { csrf, pressShortcut, runs, setPassword, shortcuts, signIn } from "../tests/helpers";
 
 const images = "../docs/images";
 const desktop = { width: 1440, height: 940 };
@@ -177,6 +177,12 @@ test("the docs' screenshots", async ({ browser, page }) => {
         .screenshot({ path: `${images}/themes.png` });
       await about(shot);
       await shot.screenshot({ path: `${images}/about.png` });
+      await overview(shot);
+      await shortcuts(shot);
+      await pressShortcut(shot, "list");
+      await expect(shot.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+      await shot.getByRole("button", { name: "Close" }).blur(); // no ring around it in the picture
+      await shot.screenshot({ path: `${images}/shortcuts.png` });
     }
     await context.close();
   }
@@ -194,5 +200,8 @@ test("the docs' screenshots", async ({ browser, page }) => {
   await guest.screenshot({ path: `${images}/overview-phone.png` });
   await about(guest);
   await guest.screenshot({ path: `${images}/about-phone.png` });
+  await guest.getByRole("button", { name: "Keyboard shortcuts" }).tap();
+  await expect(guest.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await guest.screenshot({ path: `${images}/shortcuts-phone.png` });
   await phone.close();
 });

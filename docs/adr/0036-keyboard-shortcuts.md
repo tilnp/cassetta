@@ -14,7 +14,7 @@ a guest has no account, only a browser, and is told nothing about the admin's ch
 
 **One registry** (`web/src/shortcuts/registry.ts`) holds every shortcut: its key, the page it is for, its text, and which viewers have it. The one key listener of the page and the list that shows the shortcuts both read
 it, so none can be missing from the list. No two on the same page have the same key, those of every page included; a test checks it. The keys are written there, in one test that lists them, and in the
-[guide](../usage.md), and nowhere else.
+[guide](../usage.md#keyboard-shortcuts), and nowhere else.
 
 **What there is:**
 

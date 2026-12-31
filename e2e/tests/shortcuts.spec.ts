@@ -242,15 +242,18 @@ test("a guest turns them off and on: from the About page, for this browser, in e
   await expect(second).toHaveURL("/about");
 });
 
-// openList opens the list with every row there is: the admin's, on a page that is there at once.
+// openList opens the list with every row there is: the admin's, on a page that is there at once. Without getByRole, as scripts measure the page afterwards
+// (docs/testing.md, The browsers).
 async function openList(page: Page) {
   await signIn(page);
   await page.goto("/about");
   await shortcuts(page);
-  await expect(nav(page, "Main").getByRole("link", { name: "Rewind" })).toBeVisible();
+  await expect(page.locator('a[href="/rewind"]')).toBeVisible();
   await pressShortcut(page, "list");
-  await expect(list(page)).toBeVisible();
-  await list(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
+  await expect(page.locator("dialog")).toBeVisible();
+  await page
+    .locator("dialog")
+    .evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
 }
 
 const last = (page: Page) =>
@@ -258,19 +261,19 @@ const last = (page: Page) =>
 
 test("the list's text fits every window, on phones as a sheet", LAYOUT, async ({ page }) => {
   await openList(page);
+  const dialog = page.locator("dialog");
   const problems: Record<string, string[]> = {};
   for (const width of [320, 360, 390, 480, 640, 767, 768, 1024, 1280, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
-    const found = await cutOff(list(page));
-    const box = (await list(page).boundingBox())!;
+    const found = await cutOff(dialog);
+    const box = (await dialog.boundingBox())!;
     const phone = width < 768;
     if (Math.abs(box.width - (phone ? width : 640)) > 1) found.push(`${box.width} px wide`);
     if (phone && Math.abs(box.y + box.height - 900) > 1) found.push("not at the bottom");
     if (Math.abs(box.x + box.width / 2 - width / 2) > 1) found.push("not in the middle");
     // A shortcut's keys are on one line, and its row no higher than two lines of text.
-    // (On the dialog: evaluateAll on the rows crashes Playwright's Firefox here.)
-    const rows = await list(page).evaluate((d) =>
+    const rows = await dialog.evaluate((d) =>
       [...d.querySelectorAll("dl > div")]
         .filter((row) => {
           const tops = [...row.querySelectorAll("kbd")].map((k) => k.getBoundingClientRect().top);

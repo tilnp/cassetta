@@ -101,7 +101,10 @@ A test that runs much script on a page (`evaluate`, `evaluateAll`) finds the car
 Playwright's Firefox now and then crashes when such a script runs after that. The card's role and name are checked in a test that runs no such script afterwards.
 
 `tests/admin-theme.spec.ts` changes the admin's theme, which every page of the admin has, so it runs in a project of its own before the others, and ends with Automatic. A guest's
-theme is in the browser, which each test has for itself (`tests/theme.spec.ts`).
+theme is in the browser, which each test has for itself (`tests/theme.spec.ts`). `tests/admin-shortcuts.spec.ts` does the same with the admin's switch for the keyboard shortcuts.
+
+A test that presses a keyboard shortcut waits for `shortcuts(page)` first: until the page knows whether they are on, no key does anything. `pressShortcut` takes the key from the registry. As the admin, don't
+press an arrow key on a theme's radio button: the browser chooses the next theme, for every page on the shared server.
 
 `tests/backup.spec.ts` replaces the whole database, so it runs last. It also restores into a second server that starts empty.
 

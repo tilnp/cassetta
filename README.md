@@ -26,6 +26,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
   contact it. One switch turns them off.
 - **Your data stays yours.** A backup is one click or one command, while Cassetta runs, and a restore puts it back on any server.
 - **In your colors.** Eleven themes, light, dark and with high contrast, or your own with an editor that checks how well it reads. Guests choose their own.
+- **Quick with a keyboard.** A letter opens each page, the arrow keys change the period, and `?` shows [all shortcuts](docs/usage.md#keyboard-shortcuts). One switch turns them off.
 - **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and the Cover Art Archive, and nothing else.
 
 <picture>
@@ -39,7 +40,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** keyboard shortcuts, and Cassetta as an app on your phone. The
+**Planned next:** Cassetta as an app on your phone. The
 [milestones](https://github.com/tilnp/cassetta/milestones) say what comes in which version.
 
 ## Quick start

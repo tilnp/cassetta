@@ -10,6 +10,7 @@ What Cassetta does with your listens, and how to do the same things through its 
 - [What the statistics count](#what-the-statistics-count)
 - [Cover art](#cover-art)
 - [What guests see](#what-guests-see)
+- [Keyboard shortcuts](#keyboard-shortcuts)
 - [Which version you have](#which-version-you-have)
 - [The API](#the-api)
 
@@ -115,7 +116,7 @@ a full year up to 24. Which ones there are is [your choice](#choosing-the-cards)
 **Finding a period:**
 
 - **Choose the kind** (Week, Month, Year, All time) at the top. Switching keeps the time you are looking at: a year leads to its December, a month to its year.
-- **Go to the one before or after** with the arrows, or with ← and → on the keyboard.
+- **Go to the one before or after** with the arrows, or with ← and → on the keyboard. There are [more shortcuts](#keyboard-shortcuts).
 - **Pick any other** by clicking the title. Periods without listens are dimmed.
 - **From the overview,** click a day in the heatmap to open its week. On a touch screen, tap the day twice.
 
@@ -210,6 +211,44 @@ statistics public.
 colors, so a file from somebody else can't do anything but look bad.
 
 If you change your theme on one device, another one shows the old colors for a moment the next time you open Cassetta there.
+
+## Keyboard shortcuts
+
+Press <kbd>?</kbd> on any page for a list of the shortcuts you have there. The button "Keyboard shortcuts" on the About page opens it too.
+
+| On a computer | On a phone |
+|---|---|
+| ![The list of keyboard shortcuts over the overview](images/shortcuts.png) | <img src="images/shortcuts-phone.png" alt="The list of keyboard shortcuts on a phone, for a guest" width="220"> |
+
+| Where | Key | What it does |
+|---|---|---|
+| On every page | <kbd>O</kbd> | Open the overview |
+| On every page | <kbd>R</kbd> | Open Rewind |
+| On every page | <kbd>S</kbd> | Open Settings |
+| On every page | <kbd>A</kbd> | Open About |
+| On every page | <kbd>?</kbd> | Show this list |
+| Overview | <kbd>←</kbd> | Previous time frame |
+| Overview | <kbd>→</kbd> | Next time frame |
+| Rewind | <kbd>←</kbd> | Previous period |
+| Rewind | <kbd>→</kbd> | Next period |
+| Rewind | <kbd>Shift</kbd> + <kbd>↑</kbd> | Longer period, such as the month of a week |
+| Rewind | <kbd>Shift</kbd> + <kbd>↓</kbd> | Shorter period, such as a month of a year |
+| Settings | <kbd>Shift</kbd> + <kbd>↑</kbd> | Previous section |
+| Settings | <kbd>Shift</kbd> + <kbd>↓</kbd> | Next section |
+| Always, also when they are off | <kbd>Esc</kbd> | Close what is open |
+| Always, also when they are off | <kbd>Enter</kbd> | Press the focused button, or send the form you are in |
+
+The list, and the keys, have only what you can use. A guest who can't open Rewind has no shortcut for it.
+
+- **The time frames** go from Day to All. The keys skip Custom, because it needs dates.
+- **While you type,** while a dialog is open, or with Ctrl, Alt or Cmd held, no shortcut works. A chart, the heatmap or a group of choices keeps the arrow keys while it has the focus.
+- **Letters go by what you type,** not by the key's place, so they work on every layout with Latin letters.
+- **On a phone or tablet** they work with a connected keyboard.
+
+**To turn them off,** clear "Keyboard shortcuts" in **Settings › Appearance**, for example if they get in the way of a screen reader or of voice control. It counts at once and only for you: when you are signed in, on every
+device, and it is in a [backup](#backing-up-and-restoring). A guest's choice stays in their browser. Esc, Enter, Tab and the arrow keys inside a control always work.
+
+A screen reader in its reading mode uses single letters and the arrow keys itself, so Cassetta doesn't get them. They work once you switch it to pass keys on to the page.
 
 ## Changing the password
 

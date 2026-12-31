@@ -356,6 +356,17 @@ Modals are for confirming, for short tasks, for help with a setting, and for a c
 person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
 reopens it. A settings section stays a page.
 
+### Keyboard shortcuts
+
+What they are and when they work: ADR-0036. The keys are in `web/src/shortcuts/registry.ts` and in the [guide](usage.md#keyboard-shortcuts).
+
+- **The list** is the 640 px modal, on phones the sheet: one group per page, then "Always, also when they are off", only with what the viewer has. A row has the text at the left and the keys at the right, 33 px high, so
+  the whole list fits a window of 940 px. At its end, after a line, "Turn keyboard shortcuts on or off" leads to the switch, which gets the focus.
+- **A key** is a `kbd` of 24 px with a `control-border` edge on `surface-2`, 12 px medium; an arrow is 16 px. Letters are capitals, as on a keyboard. Arrows, "?" and "Esc" have a name for screen readers.
+- **Above the groups** a box says when the shortcuts are off, or don't work because the setting isn't known yet. On a touch screen a `muted` line says that they need a keyboard.
+- **Focus:** a page's or a tab's shortcut moves it to that link, as a click does. A time frame, a period and its kind leave it where it is, and a line that is only read out says the choice.
+- Nothing on a page itself names a key. Only the list does, and the hint at the switch names "?".
+
 ## "Show more" in the top lists
 
 Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the "View all" pages:
@@ -555,7 +566,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **Header:** the title ("2025", "March 2025", "Week 14, 2025", "All time") is a button that opens the picker; under it a line that is always
     there, so the header is as tall for every period: a week's days ("31 Mar – 6 Apr"), "Preview up to 26 December", or "Upcoming". Then the
     stepper (`‹ ›`, none for all time) and the kinds as a segmented control, only those the viewer may open. On phones the header stays at the top while the page scrolls;
-    there is no swipe. ← and → step too, unless a field, a menu, a chart or a dialog has a use for them.
+    there is no swipe. The [keyboard shortcuts](#keyboard-shortcuts) step and change the kind too.
   - **Picker:** a popover under the title (24 rem; on phones as wide as the page): years, a year's months, or a year's weeks under their months. A period without listens is dimmed
     but opens; what the viewer may not open is disabled. The upcoming one is last and marked. Esc, a press elsewhere, leaving it with the
     keyboard and another period close it; a press on anything in it doesn't. At the first and last year the buttons stay focusable.
@@ -631,6 +642,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
       where it leads. The page behind keeps its colours until the theme is saved.
     - **Contrast:** one line per text colour that is hard to read, at its worst place, with the ratio. An unreadable one is an error at its hex code; saving leads to it.
     - Reset goes back to what the editor opened with. A click beside it doesn't close it once something is changed.
+    - **Keyboard shortcuts** (ADR-0036) are a card of their own under the themes: one checkbox, which counts at once like a theme, with the same line on where the choice is kept.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* and *Rewind* (both below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
@@ -673,6 +685,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   while the server fails and before the setup is done.
   - **Info:** a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the `LICENSE` file there), both links
     opening a new tab, `rel="noopener noreferrer"`.
+    Under them the button "Keyboard shortcuts" opens the [list](#keyboard-shortcuts), on every device: a phone can have a keyboard too, and the page can't know.
   - **New in 0.7.0** (the running version): that version's section of the CHANGELOG, built into the page, so nothing is fetched for it; for a release candidate without a section of its own, "Unreleased", as in the release's notes. "Before you upgrade" is left
     out: it is for whoever runs the server. Headings, paragraphs, lists, bold, code and links are drawn by our own components from data, never as HTML; a link opens a new tab, one to a file of the repository that file at this version. Without a section, as in a
     development build, the card isn't there.
@@ -690,6 +703,7 @@ three columns for top lists). Touch targets are at least 40 px on coarse pointer
 - Landmarks: `banner` (the header with the brand mark); `navigation "Main"` (the rail, or the bottom bar on phones);
   `main` (the skip link's target). No `contentinfo`: there is no footer.
 - Every icon-only control has a text name; tooltips repeat it and never hold anything else.
+- Every single-character shortcut can be turned off (WCAG 2.1.4, ADR-0036), and none works while text is typed.
 - Focus is always visible (2 px `focus` ring, 2 px offset); modals trap focus and return it.
 - Colour is never the only signal: status labels carry text and an icon; the heatmap carries numbers in its
   tooltip.
