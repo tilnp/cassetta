@@ -36,7 +36,8 @@ export function Shortcuts() {
 
   useEffect(() => {
     if (!on) return;
-    const press = (e: KeyboardEvent) => {
+    const press = (e: Event) => {
+      if (!(e instanceof KeyboardEvent)) return; // a password manager or the autofill can send a "keydown" without a key
       const shortcut = SHORTCUTS.find((s) => matches(s, e) && actionOf(s.id) !== undefined);
       if (!shortcut || !mayFire(e)) return;
       e.preventDefault();
