@@ -43,6 +43,7 @@ const nameRule = (name: string) =>
 export function ThemeEditor({
   title,
   start,
+  imported,
   note,
   onSave,
   onClose,
@@ -50,6 +51,7 @@ export function ThemeEditor({
 }: {
   title: string;
   start: Draft;
+  imported: boolean; // from a file: it is unsaved as it is
   note: string;
   onSave: (draft: Draft) => Promise<unknown>;
   onClose: () => void;
@@ -68,7 +70,8 @@ export function ThemeEditor({
   const focused = useRef<Element | null>(null); // as the save began
 
   const changed = typing || !same(draft, start);
-  useUnsaved(!changed || saved ? "nothing" : saving ? "saving" : "changed");
+  const unsaved = changed || imported;
+  useUnsaved(!unsaved || saved ? "nothing" : saving ? "saving" : "changed");
   const close = () => {
     askFirst(onClose);
   };
@@ -114,7 +117,7 @@ export function ThemeEditor({
   }
 
   return (
-    <FormDialog title={title} onClose={close} keep={saving || changed} returnFocus={returnFocus}>
+    <FormDialog title={title} onClose={close} keep={saving || unsaved} returnFocus={returnFocus}>
       <form
         ref={form}
         noValidate
