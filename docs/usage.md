@@ -11,6 +11,7 @@ What Cassetta does with your listens, and how to do the same things through its 
 - [Cover art](#cover-art)
 - [What guests see](#what-guests-see)
 - [Keyboard shortcuts](#keyboard-shortcuts)
+- [Changes you haven't saved](#changes-you-havent-saved)
 - [Which version you have](#which-version-you-have)
 - [The API](#the-api)
 
@@ -249,6 +250,15 @@ The list, and the keys, have only what you can use. A guest who can't open Rewin
 device, and it is in a [backup](#backing-up-and-restoring). A guest's choice stays in their browser. Esc, Enter, Tab and the arrow keys inside a control always work.
 
 A screen reader in its reading mode uses single letters and the arrow keys itself, so Cassetta doesn't get them. They work once you switch it to pass keys on to the page.
+
+## Changes you haven't saved
+
+If you leave a form in Settings with changes in it, Cassetta asks first, whether you click a link, press a key, go back or sign out. **Stay** keeps the form as it is; Esc does the same. **Discard changes** goes on without them.
+The theme editor asks before it closes.
+
+- **While a save is still running,** Cassetta waits for it and then goes on by itself. If that takes longer than a moment, it says so, and you can leave anyway.
+- **Closing or reloading the tab:** the browser asks, in its own words. Phones often don't.
+- **It doesn't ask** when your session has ended: what you hadn't saved is gone then.
 
 ## Changing the password
 

@@ -333,7 +333,7 @@ lists' "Show more" columns of 0.2832 × the overview's content (396.5 px at 1920
 where the window's height asks, keeping 32 px above and below, at least 68.5 rem where the window allows it, at most
 the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
 actions right-aligned, primary last. Esc and the close button close it; a click on the scrim (pressed there too, not a
-drag that ends there, nor a double click's second click) closes it only when nothing is unsaved. Focus returns to
+drag that ends there, nor a double click's second click) closes it only when nothing is unsaved; with unsaved changes the theme editor [asks](#unsaved-changes) on Esc, the close button and Cancel. Focus returns to
 the control that opened it, without scrolling to it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab
 handle; the large one is full screen.
 
@@ -348,13 +348,28 @@ restore has started, the page scrolls to its progress if that is out of view.
 - **Limits:** if the window or the page changes size while a modal is open, the padding follows a moment later, so the page can move behind the scrim. The scrollbar's width is measured before the modal opens, so after zooming in between
   it is right again only once the modal closes. After closing nothing is left of it. Safari leaves the scrollbar out of media queries: where it is always shown, in a window less than its width (about 15 px) above a breakpoint, the page's layout changes
   while a modal is open (accepted by the owner).
-- **The keyboard:** focus starts on the close button. While the body is taller than its place it is a Tab stop, named "Content of" and the title, with the
+- **One over another:** only the question about unsaved changes opens over a modal. Each has its scrim, and the space for the scrollbar stays until both are closed.
+- **The keyboard:** focus starts on the close button, in the question on "Stay". While the body is taller than its place it is a Tab stop, named "Content of" and the title, with the
   focus ring inside its edge, over what scrolls past: one Tab, and Space, Page Down, the arrows and End scroll it. That is checked again when its content or the window changes size. If it stops scrolling
   while it has the focus, it keeps it, so the focus stays in the modal. A short body is no Tab stop.
 
 Modals are for confirming, for short tasks, for help with a setting, and for a closer look at something on the page (the top 25). One a
 person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
 reopens it. A settings section stays a page.
+
+### Unsaved changes
+
+When it asks and why: ADR-0005. One 640 px modal, on phones the sheet, for every form of Settings and the theme editor. A sentence, then "Stay" (secondary, has the focus) and the other button (danger):
+
+| What is unsaved | Title | Text | Button |
+|---|---|---|---|
+| Something changed, or again after a save that is done | Discard unsaved changes? | What you changed here isn't saved. | Discard changes |
+| A save has failed meanwhile | Discard unsaved changes? | Saving didn't work. Your changes aren't saved. | Discard changes |
+| Something changed since a save that runs | Discard unsaved changes? | Your save is on its way. What you changed since then isn't saved. | Discard changes |
+| Only a save that runs, after 300 ms | Leave before it is saved? | Your changes are still being saved. If you leave now, you won't see whether that worked. | Leave anyway |
+
+- **Esc, the close button and a click beside it** are "Stay". The focus goes back to where it was before the click or the key, such as the field, not to the link.
+- **While it is open** the words change with the save, and a screen reader hears them. Once everything is saved it closes and goes on.
 
 ### Keyboard shortcuts
 
@@ -641,7 +656,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
       six colours as a group of radios, and the chosen one's hue, saturation, lightness and hex code. Not the browser's colour field: on a phone it opens over the sample. A strip under each slider shows
       where it leads. The page behind keeps its colours until the theme is saved.
     - **Contrast:** one line per text colour that is hard to read, at its worst place, with the ratio. An unreadable one is an error at its hex code; saving leads to it.
-    - Reset goes back to what the editor opened with. A click beside it doesn't close it once something is changed.
+    - Reset goes back to what the editor opened with. A click beside it doesn't close it once something is changed; Esc, the close button and Cancel [ask](#unsaved-changes).
+      While it saves, its fields can't be changed, because it closes after that.
     - **Keyboard shortcuts** (ADR-0036) are a card of their own under the themes: one checkbox, which counts at once like a theme, with the same line on where the choice is kept.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* and *Rewind* (both below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
