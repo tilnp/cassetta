@@ -3,9 +3,12 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Schemas } from "../../api/client";
 import { Skeleton } from "../../components/ui";
 import { formatCount } from "../../format";
+import { Count } from "../../motion/Count";
 import { formatDay } from "../../timeframes";
 
 export type TimeUnit = "minutes" | "hours" | "days";
+
+const UNIT_MS: Record<TimeUnit, number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 
 const NEXT: Record<TimeUnit, TimeUnit> = { minutes: "hours", hours: "days", days: "minutes" };
 
@@ -20,9 +23,7 @@ function figure(n: number): string {
 // Minutes are whole (rounded down, like a clock); hours and days carry one decimal below 100.
 export function formatListeningTime(ms: number, unit: TimeUnit): { figure: string; unit: string } {
   const n =
-    unit === "minutes"
-      ? formatCount(Math.floor(ms / 60_000))
-      : figure(ms / (unit === "hours" ? 3_600_000 : 86_400_000));
+    unit === "minutes" ? formatCount(Math.floor(ms / UNIT_MS.minutes)) : figure(ms / UNIT_MS[unit]);
   return { figure: n, unit: n === "1" ? unit.slice(0, -1) : unit };
 }
 
@@ -61,13 +62,13 @@ export function ListeningTime({
             2,058 hours. Show in days". */}
         <span className="sr-only">Listening time:</span>{" "}
         {/* The figure in accent says it can be pressed (owner, 2026-12-15, replacing a dotted underline). */}
-        <span
+        <Count
           data-figure
+          value={ms / UNIT_MS[unit]}
+          text={shown.figure}
           className={`${figure ?? FIGURE} text-accent`}
           style={sized?.(shown.figure)}
-        >
-          {shown.figure}
-        </span>{" "}
+        />{" "}
         <span data-unit className={`${LABEL} capitalize`}>
           {shown.unit}
         </span>
@@ -108,20 +109,22 @@ const STATS: Stat[] = [
     value: (t) => <ListeningTime ms={t.durationMs} />,
     button: true,
   },
-  { label: "Plays", value: (t) => formatCount(t.plays) },
-  { label: "Tracks", value: (t) => formatCount(t.tracks) },
+  { label: "Plays", value: (t) => <Count value={t.plays} /> },
+  { label: "Tracks", value: (t) => <Count value={t.tracks} /> },
   {
     label: "Average daily plays",
-    value: (_, s) => oneDecimal.format(s.averageDailyPlays),
+    value: (_, s) => (
+      <Count value={s.averageDailyPlays} text={oneDecimal.format(s.averageDailyPlays)} />
+    ),
   },
-  { label: "Albums", value: (t) => formatCount(t.releases) },
-  { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
-  { label: "Artists", value: (t) => formatCount(t.artists), gapBefore: true },
+  { label: "Albums", value: (t) => <Count value={t.releases} /> },
+  { label: "Days active", value: (_, s) => <Count value={s.activeDays} /> },
+  { label: "Artists", value: (t) => <Count value={t.artists} />, gapBefore: true },
   {
     label: "Longest streak",
     value: (_, s) => (
       <>
-        {formatCount(s.longest.days)}
+        <Count value={s.longest.days} />
         <span className="sr-only"> {s.longest.days === 1 ? "day" : "days"}</span>
       </>
     ),
