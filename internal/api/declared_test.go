@@ -13,21 +13,22 @@ import (
 // validBodies holds a body the validator accepts for each operation that takes one. A new operation with a body
 // fails TestEveryAnswerIsDeclared until it is added here.
 var validBodies = map[string]string{
-	"POST /api/session":               `{"password":"right"}`,
-	"POST /api/setup":                 `{"lbUsername":"rob"}`,
-	"POST /api/setup/password":        `{"code":"0000-0000-0000-0000-0000-0000","password":"a password to declare"}`,
-	"PUT /api/settings/password":      `{"currentPassword":"right","newPassword":"a password to declare"}`,
-	"PUT /api/settings/timezone":      `{"timezone":"UTC"}`,
-	"PUT /api/settings/guest-access":  `{"timeframes":["custom"],"heatmap":false}`,
-	"PUT /api/settings/sync-schedule": `{"enabled":true,"intervalHours":6}`,
-	"PUT /api/settings/cover-art":     `{"enabled":false}`,
-	"PUT /api/settings/rewind-cards":  `{"off":["duo"]}`,
-	"PUT /api/settings/theme":         `{"theme":"midnight"}`,
-	"POST /api/settings/themes":       `{"name":"Sunset","colors":` + someColors + `}`,
-	"PUT /api/settings/themes/1":      `{"name":"Sunset","colors":` + someColors + `}`,
-	"POST /api/imports":               "PK\x03\x04 an upload is not validated",
-	"POST /api/restore":               "PK\x03\x04 an upload is not validated",
-	"POST /api/syncs":                 `{"mode":"incremental"}`,
+	"POST /api/session":                    `{"password":"right"}`,
+	"POST /api/setup":                      `{"lbUsername":"rob"}`,
+	"POST /api/setup/password":             `{"code":"0000-0000-0000-0000-0000-0000","password":"a password to declare"}`,
+	"PUT /api/settings/password":           `{"currentPassword":"right","newPassword":"a password to declare"}`,
+	"PUT /api/settings/timezone":           `{"timezone":"UTC"}`,
+	"PUT /api/settings/guest-access":       `{"timeframes":["custom"],"heatmap":false}`,
+	"PUT /api/settings/sync-schedule":      `{"enabled":true,"intervalHours":6}`,
+	"PUT /api/settings/cover-art":          `{"enabled":false}`,
+	"PUT /api/settings/rewind-cards":       `{"off":["duo"]}`,
+	"PUT /api/settings/keyboard-shortcuts": `{"enabled":false}`,
+	"PUT /api/settings/theme":              `{"theme":"midnight"}`,
+	"POST /api/settings/themes":            `{"name":"Sunset","colors":` + someColors + `}`,
+	"PUT /api/settings/themes/1":           `{"name":"Sunset","colors":` + someColors + `}`,
+	"POST /api/imports":                    "PK\x03\x04 an upload is not validated",
+	"POST /api/restore":                    "PK\x03\x04 an upload is not validated",
+	"POST /api/syncs":                      `{"mode":"incremental"}`,
 }
 
 // bodyTypes are the media types of the bodies that are not JSON.

@@ -42,6 +42,10 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 			_, err := s.ChooseTheme(ctx, "moss")
 			return err
 		},
+		"keyboard shortcuts": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.SetShortcuts(ctx, false)
+			return err
+		},
 		"cover art": func(ctx context.Context, s *settings.Service) error {
 			_, err := s.SetCoverArt(ctx, false)
 			return err

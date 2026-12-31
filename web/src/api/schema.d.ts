@@ -385,6 +385,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/keyboard-shortcuts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the admin's keyboard shortcuts are on
+         * @description Whether the web app's keyboard shortcuts work for the admin, on every device (ADR-0036). A guest's choice is only in their browser, and no operation tells
+         *     a guest anything about the admin's.
+         */
+        get: operations["getKeyboardShortcuts"];
+        /**
+         * Switch the admin's keyboard shortcuts on or off
+         * @description For the admin only, on every device (ADR-0036). Guests aren't affected.
+         */
+        put: operations["setKeyboardShortcuts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backup": {
         parameters: {
             query?: never;
@@ -923,6 +948,10 @@ export interface components {
         ThemeChoice: {
             /** @description `automatic`, or the id of a built-in or an own theme. */
             theme: string;
+        };
+        KeyboardShortcuts: {
+            /** @description Whether the admin's keyboard shortcuts work (ADR-0036). */
+            enabled: boolean;
         };
         SyncSchedule: {
             enabled: boolean;
@@ -2613,6 +2642,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Themes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getKeyboardShortcuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyboardShortcuts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setKeyboardShortcuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyboardShortcuts"];
+            };
+        };
+        responses: {
+            /** @description The setting stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyboardShortcuts"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -25,6 +25,8 @@ type SettingsService interface {
 	ChangeTheme(ctx context.Context, id, name string, colors theme.Colors) (theme.Themes, error)
 	DeleteTheme(ctx context.Context, id string) (theme.Themes, error)
 	ChooseTheme(ctx context.Context, id string) (theme.Themes, error)
+	Shortcuts(ctx context.Context) (bool, error)
+	SetShortcuts(ctx context.Context, on bool) (bool, error)
 }
 
 func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestObject) (gen.GetSettingsResponseObject, error) {
