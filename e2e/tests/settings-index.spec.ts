@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { adminPassword } from "../playwright.config";
 import { LAYOUT, test } from "./fixtures";
-import { signIn } from "./helpers";
+import { pressShortcut, shortcuts, signIn } from "./helpers";
 
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them; a page
 // scrolls only when its own content is taller than the window.
@@ -166,6 +166,29 @@ test.describe("on a phone", () => {
     );
     await expect.poll(async () => (await tabRoom(page))[partly]).toBe("in");
   });
+
+  for (const width of [320, 390])
+    test(`the arrow keys bring every tab into the row, ${width} px`, LAYOUT, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(page);
+      await page.goto("/settings/appearance");
+      await shortcuts(page);
+      const index = page.getByRole("navigation", { name: "Settings sections" });
+      const names = await index.getByRole("link").allTextContents();
+      expect(names).toHaveLength(PAGES.length);
+      const steps = [
+        ["settings.next", names.slice(1)],
+        ["settings.previous", names.slice(0, -1).reverse()],
+      ] as const;
+      for (const [id, there] of steps)
+        for (const name of there) {
+          await pressShortcut(page, id);
+          const link = index.getByRole("link", { name, exact: true });
+          await expect(link).toHaveAttribute("aria-current", "page");
+          await expect(link).toBeFocused();
+          await expect.poll(async () => (await tabRoom(page))[name]).toBe("in");
+        }
+    });
 
   test("a page opened by its address shows its tab in the row", LAYOUT, async ({ page }) => {
     await signIn(page);

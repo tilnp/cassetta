@@ -27,7 +27,7 @@ function useTab(id: ShortcutId, links: Links, tab: Section | undefined) {
 // page on smaller screens; the current tab is aria-current="page". On a phone the row scrolls sideways, and the
 // current tab is scrolled fully into it whenever it changes (a tap, a key, the page's load): `nearest`, so nothing
 // moves when it is already in view; smoothly by the row's scroll-behavior, which reduced motion turns off
-// (index.css). Shift with up and down (ADR-0036) does what a click on the tab above or below does.
+// (index.css). Left and right (ADR-0036) do what a click on the tab before or after does, also while the row has the focus: it scrolls to that tab.
 export function SectionIndex({
   sections,
   current,

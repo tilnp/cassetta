@@ -171,20 +171,27 @@ test("a held key opens its page once, and one with Ctrl or Alt isn't ours", asyn
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
 });
 
-test("Shift with an arrow extends selected text, and plain up and down scroll", async ({
-  page,
-}) => {
+test("Shift with an arrow extends selected text, and up and down scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 400 });
   await page.goto("/settings/appearance");
   await shortcuts(page);
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect(page).toHaveURL("/settings/appearance");
+
+  await page.goto("/rewind");
+  await shortcuts(page);
+  await expect(page).toHaveURL(/\/rewind\/\d{4}$/);
+  const address = page.url();
+  await expect(nav(page, "Kind of period")).toBeVisible();
   await page.evaluate(() => {
     getSelection()?.selectAllChildren(document.querySelector("h1")!);
   });
-  await pressShortcut(page, "settings.next");
-  await expect(page).toHaveURL("/settings/appearance");
+  await pressShortcut(page, "rewind.shorter");
+  await expect(page).toHaveURL(address);
+  await page.evaluate(() => getSelection()?.removeAllRanges());
+  await pressShortcut(page, "rewind.shorter");
+  await expect(page).not.toHaveURL(address);
 });
 
 test("a guest turns them off and on: from the About page, for this browser, in every tab", async ({

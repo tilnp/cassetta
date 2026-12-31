@@ -76,14 +76,8 @@ export const SHORTCUTS = [
     text: "Longer period, such as the month of a week",
     has: kinds,
   },
-  {
-    id: "settings.previous",
-    place: "settings",
-    key: "ArrowUp",
-    shift: true,
-    text: "Previous section",
-  },
-  { id: "settings.next", place: "settings", key: "ArrowDown", shift: true, text: "Next section" },
+  { id: "settings.previous", place: "settings", key: "ArrowLeft", text: "Previous section" },
+  { id: "settings.next", place: "settings", key: "ArrowRight", text: "Next section" },
 ] as const satisfies readonly Shortcut[];
 
 export type ShortcutId = (typeof SHORTCUTS)[number]["id"];
