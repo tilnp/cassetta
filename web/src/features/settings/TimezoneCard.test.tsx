@@ -7,6 +7,7 @@ import { problem, settings, useSettings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { renderStored } from "../../test/storedSettings";
+import { unsavedNow } from "../../unsaved/state";
 import { TimezoneCard } from "./TimezoneCard";
 
 function renderCard(s: Schemas["Settings"] = settings()) {
@@ -185,6 +186,39 @@ describe("TimezoneCard", () => {
         });
       },
     );
+
+    // Leaving the page loses nothing that the server is working on (ADR-0005).
+    it("has nothing unsaved while its change is worked on, but again if that fails", async () => {
+      const { store, elsewhere } = show();
+      await userEvent.selectOptions(zone(), "Asia/Tokyo");
+      expect(unsavedNow()).toBe("changed");
+      await userEvent.click(change());
+      await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+      expect(unsavedNow()).toBe("nothing");
+      await userEvent.selectOptions(zone(), "UTC");
+      expect(unsavedNow()).toBe("changed");
+      await userEvent.selectOptions(zone(), "Asia/Tokyo");
+      expect(unsavedNow()).toBe("nothing");
+      store({ timezoneRebuild: { state: "failed", zone: "Asia/Tokyo" } });
+      await screen.findByText("The change to Asia/Tokyo failed; the old zone stays.");
+      expect(unsavedNow()).toBe("changed");
+      // Another device's change is no save of this one.
+      await elsewhere({ timezoneRebuild: { state: "running", zone: "UTC" } });
+      await screen.findByText("Rebuilding local times for UTC…");
+      expect(unsavedNow()).toBe("changed");
+      await userEvent.selectOptions(zone(), "UTC");
+      expect(unsavedNow()).toBe("nothing");
+    });
+
+    it("has nothing unsaved once its change is done", async () => {
+      const { store } = show();
+      await userEvent.selectOptions(zone(), "Asia/Tokyo");
+      await userEvent.click(change());
+      await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+      store({ timezone: "Asia/Tokyo", timezoneRebuild: { state: "ok", zone: "Asia/Tokyo" } });
+      await screen.findByText("Timezone set to Asia/Tokyo.");
+      expect(unsavedNow()).toBe("nothing");
+    });
 
     it("keeps a zone chosen while the rebuild runs", async () => {
       const { store } = show();

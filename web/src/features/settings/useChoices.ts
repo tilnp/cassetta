@@ -16,15 +16,21 @@ export interface Choices<T extends object> {
 // old. pending is whether a save is running: what is stored after it isn't known before its end. At any other time a choice that equals what is
 // stored is none, however it came to be: switched back, saved, or stored by another device.
 //
-// It also says what the form has that isn't stored, so that leaving the page asks first (ADR-0005).
-export function useChoices<T extends object>(stored: T, pending: boolean): Choices<T> {
+// It also says what the form has that isn't stored, so that leaving the page asks first (ADR-0005). coming is what a job of the server will have stored
+// when it is done: nobody can lose that by leaving.
+export function useChoices<T extends object>(
+  stored: T,
+  pending: boolean,
+  coming?: Partial<T>,
+): Choices<T> {
   const [choices, setChoices] = useState<Partial<T>>({});
   const [changed, setChanged] = useState(false);
   const [sent, setSent] = useState<T>(); // by the last save
   const open = pending ? choices : without(choices, (key, value) => stored[key] === value);
   if (Object.keys(open).length < Object.keys(choices).length) setChoices(open); // renders again at once
   const values = { ...stored, ...open };
-  useUnsaved(unsaved(open, pending, sent));
+  const own = without(open, (key, value) => coming?.[key] === value);
+  useUnsaved(unsaved(own, pending && !coming, sent));
   return {
     values,
     changed,

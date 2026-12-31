@@ -7,7 +7,14 @@ import { renderAt } from "../test/render";
 import { server } from "../test/server";
 import { unsavedNow } from "./state";
 
+const STORED_ZONE = "Europe/Ljubljana";
 const tick = (name: string) => () => userEvent.click(screen.getByRole("checkbox", { name }));
+
+// other chooses another zone, or the stored one again.
+async function other() {
+  const zone = screen.getByRole<HTMLSelectElement>("combobox", { name: "Timezone" });
+  await userEvent.selectOptions(zone, zone.value === "Asia/Tokyo" ? STORED_ZONE : "Asia/Tokyo");
+}
 
 // Every form of the settings with a button to save: its page, a change and the way back, the button, and what the server answers.
 const FORMS = [
@@ -15,6 +22,7 @@ const FORMS = [
   ["guest-access", tick("Activity heatmap"), "Save guest access", "guest-access"],
   ["rewind", tick("Top artists"), "Save cards", "rewind-cards"],
   ["cover-art", tick("Show covers"), "Save cover art", "cover-art"],
+  ["timezone", other, "Change timezone", "timezone"],
 ] as const;
 
 describe.each(FORMS)("the form of Settings › %s", (page, change, button, endpoint) => {

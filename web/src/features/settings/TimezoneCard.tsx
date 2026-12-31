@@ -54,7 +54,11 @@ export function TimezoneCard({
   const wasRunning = useRef(false);
   const running = rebuild?.state === "running";
   // An accepted change is stored only when its rebuild is done: until then, and after one that failed, the zone sent stays a choice.
-  const { values, choose, saving } = useChoices({ timezone: stored }, change.isPending || running);
+  const { values, choose, saving } = useChoices(
+    { timezone: stored },
+    change.isPending || running,
+    running && rebuild.zone ? { timezone: rebuild.zone } : undefined,
+  );
   const zone = values.timezone;
   const options = useMemo(() => zones(stored, zone), [stored, zone]);
   useEffect(() => {
