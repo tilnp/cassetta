@@ -70,6 +70,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Motion (docs/design.md, Motion): how long everything takes that moves by itself, here and nowhere else. The page's code reads them too
+   (src/motion/timing.ts). All are 0 under reduced motion, and with the system's forced colors, where what covers something can't be seen
+   through. */
+:root {
+  --motion-enter: 180ms; /* a modal, a card of Rewind, the custom range: a fade and a short way */
+  --motion-card-step: 30ms; /* from one card of Rewind to the next */
+  --motion-count: 900ms; /* a number, from 0 to its value */
+  --motion-heatmap: 600ms; /* the heatmap's squares, from the first column to the last */
+  --motion-quick: 1000ms; /* another period sooner than this after the last one is there at once */
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :root {
+    --motion-enter: 0ms;
+    --motion-card-step: 0ms;
+    --motion-count: 0ms;
+    --motion-heatmap: 0ms;
+    --motion-quick: 0ms;
+  }
+}
+
 /* The overview's top lists (docs/design.md, Home, Top lists): the reference's 1 : 1 : 1.3 of the lists' width (the
    lists' container, less two 24 px gaps), a row exactly --row tall. From 1280 px, side by side, the tracks' rows
    level the three lists: ten of them are as tall as the lead's art (its column less its card's padding, 2 × 1 rem,
@@ -178,7 +199,7 @@ html:has(dialog:modal) {
   padding-right: var(--page-gap);
 }
 
-/* A modal comes in with a 180 ms fade and 8 px rise (docs/design.md, Motion); reduced motion makes it instant. */
+/* A modal comes in with a fade and 8 px rise (docs/design.md, Motion); reduced motion makes it instant. */
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -187,13 +208,14 @@ html:has(dialog:modal) {
 }
 
 dialog[open] {
-  animation: rise-in 180ms ease-out;
+  animation: rise-in var(--motion-enter) ease-out;
 }
 
-/* Rewind's cards come in one after another (docs/design.md, Rewind), each at the delay its place gives it (Collage.tsx);
+/* Rewind's cards come in one after another (docs/design.md, Rewind), each at the delay its place gives it (--card, Collage.tsx);
    under reduced motion all are there at once, so there is no animation whose delay could hide one. */
 @media (prefers-reduced-motion: no-preference) {
   [data-entrance="in"] > * {
-    animation: rise-in 180ms ease-out backwards;
+    animation: rise-in var(--motion-enter) ease-out backwards;
+    animation-delay: calc(var(--card) * var(--motion-card-step));
   }
 }
