@@ -40,3 +40,4 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted (amended: the admin chooses the cards) |
 | [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards; the running week or month; no calendar periods in the statistics API) |
 | [0035](0035-themes.md) | Themes | Accepted |
+| [0036](0036-keyboard-shortcuts.md) | Keyboard shortcuts | Accepted |
