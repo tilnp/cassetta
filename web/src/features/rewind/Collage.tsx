@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { Skeleton } from "../../components/ui";
+import { Entrance } from "../../motion/Count";
 import { CARDS, pack, type CardId, type Columns, type Tile } from "./pack";
 
 // Room is what a card gets: its size in columns and rows, whether it is wide (28 rem or more), so it can set its parts side by
@@ -61,11 +62,11 @@ const HEIGHT: Record<number, string> = { 1: "row-span-1", 2: "row-span-2" };
 
 function Grid({
   ids,
-  entrance = false,
+  entrance,
   children,
 }: {
   ids: readonly CardId[];
-  entrance?: boolean;
+  entrance?: "in" | "done";
   children: (tile: Tile, room: Room) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -73,14 +74,14 @@ function Grid({
   const key = ids.join();
   // Once the last card is in, the entrance is over: a card that changes its place later (another width, one more card) is put into
   // the page anew, which would start its animation again.
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(entrance !== "in");
   const tiles = useMemo(() => pack(key.split(",") as CardId[], columns), [key, columns]);
   return (
     // The tiles' order is the one they are read in; the browser puts each where pack did (pack.test.ts).
     <div
       ref={ref}
       data-collage={columns}
-      data-entrance={entrance ? (entered ? "done" : "in") : undefined}
+      data-entrance={entrance && (entered ? "done" : "in")}
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget.lastElementChild) setEntered(true);
       }}
@@ -97,12 +98,14 @@ function Grid({
             style={entrance ? ({ "--card": i } as CSSProperties) : undefined}
             className={`min-w-0 ${WIDTH[t.width] ?? ""} ${HEIGHT[t.height] ?? ""}`}
           >
-            {children(t, {
-              width: t.width,
-              height: t.height,
-              wide: across >= 28,
-              inner: across - FRAME,
-            })}
+            <Entrance value={entered ? null : i}>
+              {children(t, {
+                width: t.width,
+                height: t.height,
+                wide: across >= 28,
+                inner: across - FRAME,
+              })}
+            </Entrance>
           </div>
         );
       })}
@@ -110,10 +113,11 @@ function Grid({
   );
 }
 
-// Collage lays the cards out without holes (pack), each at the size it gets; one that is absent leaves none.
-export function Collage({ cards }: { cards: Cards }) {
+// Collage lays the cards out without holes (pack), each at the size it gets; one that is absent leaves none. They come in one after another, or
+// without an entrance are all there at once.
+export function Collage({ cards, entrance = true }: { cards: Cards; entrance?: boolean }) {
   return (
-    <Grid ids={CARDS.filter((id) => cards[id])} entrance>
+    <Grid ids={CARDS.filter((id) => cards[id])} entrance={entrance ? "in" : "done"}>
       {(tile, room) => cards[tile.id]?.(room)}
     </Grid>
   );
