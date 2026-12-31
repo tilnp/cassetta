@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -225,6 +225,7 @@ describe("a guest's theme editor", () => {
 
     await setColor("Accent", "#ffffff");
     await userEvent.click(button("Cancel"));
+    await userEvent.click(button("Discard changes"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(themesHere().own).toEqual([sunset]);
     expect(button("Edit Sunset")).toHaveFocus();
@@ -263,6 +264,7 @@ describe("a guest's theme editor", () => {
       "There are 20 themes of your own",
     );
     await userEvent.click(button("Cancel"));
+    await userEvent.click(button("Discard changes"));
     expect(button("New theme")).toBeDisabled();
     expect(
       screen.getByText(/^There are 20 themes of your own, as many as there can be\./),
@@ -520,6 +522,7 @@ describe("the admin's theme editor", () => {
     await userEvent.click(button("Save theme"));
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent("deleted in the meantime");
     await userEvent.click(button("Cancel"));
+    await userEvent.click(button("Discard changes"));
     await waitFor(() => {
       expect(screen.queryByRole("radio", { name: "Sunset" })).toBeNull();
     });
@@ -539,5 +542,184 @@ describe("the admin's theme editor", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.queryByRole("radio", { name: "Sunset" })).toBeNull();
     });
+  });
+});
+
+// ADR-0005: closing the editor with changes asks as leaving a page does.
+describe.each(["guest", "admin"] as const)("closing the editor, for the %s", (role) => {
+  const editor = () => screen.queryByRole("dialog", { name: "Edit Sunset" });
+  const question = () => screen.queryByRole("dialog", { name: "Discard unsaved changes?" });
+  const name = () => screen.getByLabelText<HTMLInputElement>("Name");
+  const esc = () => {
+    const [top] = screen.getAllByRole("dialog").reverse();
+    if (top) fireEvent(top, new Event("cancel", { cancelable: true }));
+  };
+  const clickIn = (dialog: HTMLElement | null, label: string) => {
+    if (!dialog) throw new Error("no dialog");
+    return userEvent.click(within(dialog).getByRole("button", { name: label }));
+  };
+
+  beforeEach(() => {
+    useSession(role);
+    if (role === "admin") useStoredThemes({ active: sunset.id, own: [sunset] });
+    else saveHere(sunset);
+  });
+
+  async function edit() {
+    const page = renderAt("/about");
+    await act(() => page.router.navigate("/settings/appearance"));
+    await open("Edit Sunset");
+    return page;
+  }
+
+  const CLOSES: [string, () => unknown][] = [
+    ["Esc", esc],
+    ["the cross", () => clickIn(editor(), "Close")],
+    ["Cancel", () => clickIn(editor(), "Cancel")],
+  ];
+
+  it.each(CLOSES)("%s closes it at once without changes, also after Reset", async (_, close) => {
+    await edit();
+    await userEvent.type(name(), "!");
+    await userEvent.click(button("Reset"));
+    await close();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("Edit Sunset")).toHaveFocus();
+  });
+
+  it.each(CLOSES)("%s asks with a change; Stay keeps it, Discard closes it", async (_, close) => {
+    await edit();
+    await userEvent.type(name(), "!");
+    await close();
+    expect(question()).toBeVisible();
+    expect(screen.getByRole("button", { name: "Stay" })).toHaveFocus();
+    await clickIn(question(), "Stay");
+    expect(question()).toBeNull();
+    expect(editor()).toBeVisible();
+    expect(name()).toHaveValue("Sunset!");
+    expect(name()).toHaveFocus();
+    await close();
+    await clickIn(question(), "Discard changes");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("Edit Sunset")).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Sunset" })).toBeInTheDocument();
+  });
+
+  it("Esc on the question goes back to the editor", async () => {
+    await edit();
+    await userEvent.type(name(), "!");
+    esc();
+    esc();
+    expect(question()).toBeNull();
+    expect(editor()).toBeVisible();
+  });
+
+  it("a color that is only half typed counts", async () => {
+    await edit();
+    fireEvent.change(hex(), { target: { value: "#12" } });
+    esc();
+    expect(question()).toBeVisible();
+  });
+
+  it("a click beside it does nothing with a change, as before", async () => {
+    await edit();
+    await userEvent.type(name(), "!");
+    const dialog = editor();
+    if (!dialog) throw new Error("no editor");
+    fireEvent.mouseDown(dialog);
+    fireEvent.click(dialog);
+    expect(question()).toBeNull();
+    expect(editor()).toBeVisible();
+  });
+
+  it("Back asks once, and leaves the page with Discard", async () => {
+    const { router } = await edit();
+    await userEvent.type(name(), "!");
+    await act(() => router.navigate(-1));
+    expect(question()).toBeVisible();
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    await clickIn(question(), "Discard changes");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/about");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Back leaves at once without changes", async () => {
+    const { router } = await edit();
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/about");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("leaving the editor while it saves", () => {
+  let end: (answer: Response) => void;
+  beforeEach(() => {
+    useSession("admin");
+    useStoredThemes({ active: sunset.id, own: [sunset] });
+  });
+
+  async function saving() {
+    const page = renderAt("/about");
+    await act(() => page.router.navigate("/settings/appearance"));
+    await open("Edit Sunset");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Dusk" } });
+    server.use(
+      http.put("/api/settings/themes/:id", () => new Promise<Response>((r) => (end = r)) as never),
+    );
+    await userEvent.click(button("Save theme"));
+    return page;
+  }
+  const saved = () => Response.json({ active: sunset.id, own: [{ ...sunset, name: "Dusk" }] });
+
+  it("goes on with Back once it is saved", async () => {
+    const { router } = await saving();
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole("dialog", { name: "Leave before it is saved?" })).toBeVisible();
+    end(saved());
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/about");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes once it is saved, without a question when that is quick", async () => {
+    await saving();
+    await userEvent.click(button("Cancel"));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    end(saved());
+    expect(await screen.findByRole("radio", { name: "Dusk" })).toBeChecked();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(button("Edit Dusk")).toHaveFocus();
+  });
+
+  it("says that it failed, and Stay shows why", async () => {
+    await saving();
+    await userEvent.click(button("Cancel"));
+    end(problem(503) as never);
+    expect(await screen.findByText("Saving didn't work. Your changes aren't saved.")).toBeVisible();
+    await userEvent.click(button("Stay"));
+    expect(within(dialog()).getByRole("alert")).toHaveTextContent("request id req-503");
+    expect(screen.getByLabelText("Name")).toHaveValue("Dusk");
+  });
+
+  // What is changed meanwhile would go with the dialog, which closes once it is saved.
+  it("lets nothing be changed meanwhile, and gives the focus back if it fails", async () => {
+    server.use(
+      http.put("/api/settings/themes/:id", () => new Promise<Response>((r) => (end = r)) as never),
+    );
+    renderAt("/settings/appearance");
+    await open("Edit Sunset");
+    await userEvent.type(screen.getByLabelText("Name"), "!{Enter}");
+    expect(screen.getByLabelText("Name").closest("[inert]")).not.toBeNull();
+    expect(button("Cancel").closest("[inert]")).toBeNull();
+    screen.getByLabelText("Name").blur(); // as a browser does with what is inert
+    end(problem(503) as never);
+    await within(dialog()).findByRole("alert");
+    expect(screen.getByLabelText("Name").closest("[inert]")).toBeNull();
+    expect(screen.getByLabelText("Name")).toHaveFocus();
   });
 });
