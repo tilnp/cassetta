@@ -106,7 +106,8 @@ function GuestThemes() {
 
 // What the card has open: the editor for a new theme or one of one's own, or the question before one is deleted.
 type Open =
-  { kind: "edit"; title: string; id?: string; start: Draft } | { kind: "delete"; theme: OwnTheme };
+  | { kind: "edit"; title: string; id?: string; start: Draft; imported?: boolean }
+  | { kind: "delete"; theme: OwnTheme };
 
 function Themes({
   chosen,
@@ -215,7 +216,7 @@ function Themes({
           <ImportTheme
             disabled={disabled || full}
             onImport={(button, start) => {
-              show(button, { kind: "edit", title: "Import theme", start });
+              show(button, { kind: "edit", title: "Import theme", start, imported: true });
             }}
           />
           {full && <p className="text-muted text-sm">{FULL}</p>}
@@ -226,6 +227,7 @@ function Themes({
         <ThemeEditor
           title={open.title}
           start={open.start}
+          imported={open.imported ?? false}
           note={ownNote}
           onSave={(draft) => onSave(open.id, draft)}
           onClose={close}

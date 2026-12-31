@@ -325,7 +325,17 @@ describe("a theme's file", () => {
     expect(sample("bg")).toBe("#101010");
     expect(themesHere().own).toEqual([]);
     expect(pageColor()).toBe("");
+    expect(button("Reset")).toBeDisabled();
+    // It is stored nowhere yet (ADR-0005).
+    fireEvent.mouseDown(editor);
+    fireEvent.click(editor);
+    expect(editor).toBeVisible();
     await userEvent.click(button("Cancel"));
+    await userEvent.click(button("Stay"));
+    expect(editor).toBeVisible();
+    await userEvent.click(button("Cancel"));
+    await userEvent.click(button("Discard changes"));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(button("Import theme")).toHaveFocus();
     expect(themesHere().own).toEqual([]);
 
@@ -347,6 +357,26 @@ describe("a theme's file", () => {
     await waitFor(() => {
       expect(stored.own).toEqual([{ id: "aaaaaaaaaaaaaaa1", name, colors }]);
     });
+  });
+
+  it("says that it couldn't be saved also when the editor was to be closed meanwhile", async () => {
+    useSession("admin");
+    useStoredThemes();
+    let answer: () => void = () => undefined;
+    server.use(
+      http.post("/api/settings/themes", async () => {
+        await new Promise<void>((r) => (answer = r));
+        return problem(503);
+      }),
+    );
+    renderAt("/settings/appearance");
+    await screen.findByRole("button", { name: "Import theme" });
+    await take(JSON.stringify(good));
+    await screen.findByRole("dialog");
+    await userEvent.click(button("Save theme"));
+    await userEvent.click(button("Cancel"));
+    answer();
+    expect(await screen.findByText("Saving didn't work. Your changes aren't saved.")).toBeVisible();
   });
 
   it("with text that can't be read isn't saved either", async () => {
