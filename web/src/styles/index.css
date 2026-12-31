@@ -219,3 +219,21 @@ dialog[open] {
     animation-delay: calc(var(--card) * var(--motion-card-step));
   }
 }
+
+/* A number that counts up (src/motion/Count.tsx): its text is the final one and keeps the place, but isn't painted until the number over it is there.
+   That is drawn from an attribute, so it is in no text. */
+[data-counting] {
+  -webkit-text-fill-color: transparent;
+}
+
+[data-count] {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-text-fill-color: currentcolor;
+}
+
+[data-count]::before {
+  content: attr(data-count);
+}
