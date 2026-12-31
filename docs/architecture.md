@@ -199,7 +199,8 @@ Tailwind's palette is switched off, so a color utility can only name a token, an
 AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
 bundled CSS. `AppShell` is the frame of every page ([design.md](design.md)): skip link, the header (banner) with the brand
 mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main; no footer (the
-About page shows the version from the bootstrap element). Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview,
+About page shows the version from the bootstrap element). The router is React Router's data router (ADR-0005), with one route (`src/routes.tsx`): around the app's own, and with the page that shows when another one
+crashes (`src/features/errors/CrashPage.tsx`). Routes (`src/AppRoutes.tsx`): `/` overview,
 `/login`, `/setup`, `/settings/<tab>` (the admin's tabs or a guest's; Data holds the import, `/import` redirects
 there, keeping `?job=`), `/about` (`/settings/info` until 0.6, which redirects there); any other path is the not-found page (the server serves the shell for every non-API path).
 Each page's `Page` sets its one h1 and the document title. `src/components/ViewState.tsx` renders the view states

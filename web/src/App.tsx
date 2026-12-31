@@ -1,17 +1,15 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { BrowserRouter } from "react-router";
+import { RouterProvider, type RouterProviderProps } from "react-router";
 
 import { createQueryClient } from "./api/query";
-import { AppRoutes } from "./AppRoutes";
 
-export function App() {
+// router is made once, outside of React: it listens to the browser's history from then on.
+export function App({ router }: Pick<RouterProviderProps, "router">) {
   const [client] = useState(createQueryClient);
   return (
     <QueryClientProvider client={client}>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   );
 }
