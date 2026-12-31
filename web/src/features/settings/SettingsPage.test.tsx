@@ -19,6 +19,7 @@ import {
 import { failRefetch, renderAt } from "../../test/render";
 import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
+import { press, shortcutsAre } from "../../test/shortcuts";
 import { readAgain } from "../../theme/page";
 
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them, in
@@ -544,5 +545,63 @@ describe("SettingsPage for a guest", () => {
     renderAt("/settings/sign-in");
     await typePassword("nope");
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password.");
+  });
+});
+
+describe("the shortcuts for the tabs", () => {
+  const index = () => within(screen.getByRole("navigation", { name: "Settings sections" }));
+  const tabs = {
+    admin: pages.map(([, label]) => label),
+    guest: ["Appearance", "Sign in"],
+  };
+  const open = async (path: string) => {
+    renderWithAddress(path);
+    await shortcutsAre("on");
+    await waitFor(() => {
+      expect(index().getByRole("link", { current: "page" })).toBeVisible();
+    });
+  };
+
+  it.each(["admin", "guest"] as const)(
+    "lead the %s down every tab and up again, with the focus on its link",
+    async (role) => {
+      useSession(role);
+      useSettings();
+      useSyncs();
+      await open("/settings/appearance");
+      const there = tabs[role].slice(1);
+      const back = tabs[role].slice(0, -1).reverse();
+      for (const [id, names] of [
+        ["settings.next", there],
+        ["settings.previous", back],
+      ] as const) {
+        for (const name of names) {
+          expect(press(id)).toBe(false);
+          const link = index().getByRole("link", { name });
+          await waitFor(() => {
+            expect(link).toHaveAttribute("aria-current", "page");
+          });
+          expect(link).toHaveFocus();
+          expect(address()).toHaveTextContent(link.getAttribute("href") ?? "no address");
+        }
+        expect(press(id)).toBe(false); // the last one in this direction
+        expect(index().getByRole("link", { current: "page" })).toHaveTextContent(
+          names.at(-1) ?? "",
+        );
+      }
+    },
+  );
+
+  it("leave radio buttons their own keys, and plain up and down the page's scrolling", async () => {
+    useSession("guest");
+    await open("/settings/appearance");
+    const theme = (await screen.findAllByRole("radio"))[0] as HTMLElement;
+    theme.focus();
+    expect(press("settings.next")).toBe(true);
+    theme.blur();
+    expect(press("settings.next", { shiftKey: false })).toBe(true);
+    expect(address()).toHaveTextContent(/appearance$/);
+    expect(press("settings.next")).toBe(false);
+    expect(address()).toHaveTextContent(/sign-in$/);
   });
 });
