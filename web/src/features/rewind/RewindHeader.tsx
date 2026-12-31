@@ -26,6 +26,16 @@ const KINDS: readonly (readonly [RewindKind, string])[] = [
 ];
 
 function Kinds({ period, offers }: { period: Period; offers: Offer[] }) {
+  const open = KINDS.flatMap(([kind]) => offers.filter((o) => o.kind === kind));
+  const at = open.findIndex((o) => o.kind === period.kind);
+  // The kind beside this one of those the viewer has, at the matching period, as its link leads to it; undefined: this is the only one.
+  const beside = (by: -1 | 1) => {
+    if (at < 0 || open.length < 2) return undefined;
+    const offer = open[at + by];
+    return offer ? switchKind(period, offer) : null;
+  };
+  useSteps("rewind.longer", beside(1), offers);
+  useSteps("rewind.shorter", beside(-1), offers);
   const items = KINDS.flatMap(([kind, label]) => {
     const offer = offers.find((o) => o.kind === kind);
     if (!offer) return [];
@@ -75,8 +85,8 @@ function Step({
   );
 }
 
-// useSteps gives a shortcut the period it leads to; null: there is none in that direction.
-function useSteps(id: ShortcutId, to: Period | null, offers: Offer[]) {
+// useSteps gives a shortcut the period it leads to; null: there is none in that direction; undefined: the page doesn't have the shortcut.
+function useSteps(id: ShortcutId, to: Period | null | undefined, offers: Offer[]) {
   const navigate = useNavigate();
   useShortcut(
     id,
