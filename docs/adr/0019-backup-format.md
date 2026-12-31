@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
   [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2)) and 2026-12-27 (see
   [Amendment](#amendment-2026-12-27-format-version-3)) and 2026-12-29 (see [Amendment](#amendment-2026-12-29-still-format-version-3) and
-  [Amendment](#amendment-2026-12-29-the-password-in-the-database)) and 2026-12-30 (see [Amendment](#amendment-2026-12-30-format-version-4))
+  [Amendment](#amendment-2026-12-29-the-password-in-the-database)) and 2026-12-30 (see [Amendment](#amendment-2026-12-30-format-version-4)) and
+  2026-12-31 (see [Amendment](#amendment-2026-12-31-still-format-version-4))
 - **Date:** 2026-12-04
 
 ## Context
@@ -144,3 +145,8 @@ themes of one's own, and none is chosen, as after an upgrade. 0.6 and older refu
 
 A restore holds the setting to the rules of the settings API. One exception, as with the cards of Rewind: a built-in theme that this version doesn't know becomes "none chosen", when a backup is made and when
 one is restored.
+
+## Amendment (2026-12-31): still format version 4
+
+The setting `keyboard_shortcuts` (ADR-0036), whether the admin's keyboard shortcuts are on, joins the backup. The format's version stays 4: no release has written it yet. A backup without the setting, of version 1, 2 or 3 or made
+by a development build before this change, restores with the shortcuts on, as after an upgrade.
