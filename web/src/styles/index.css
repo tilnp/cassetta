@@ -249,7 +249,7 @@ dialog[open] {
 
 [data-heat-cover] {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 2rem; /* beside the weekday labels and their gap */
   overflow: hidden;
   pointer-events: none;
 }
