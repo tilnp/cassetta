@@ -131,15 +131,20 @@ export function ModalBody({
 
 // FormDialog is a modal for a short task (docs/design.md, Modals): 640 px, a sheet at the bottom on phones. Focus starts
 // in it; returnFocus, which never changes, puts it back on what opened it when it closes, without scrolling to it (Safari doesn't focus a clicked button, so
-// the dialog can't tell). keep: something is unsaved, so a click beside it doesn't close it.
+// the dialog can't tell). keep: something is unsaved, so a click beside it doesn't close it. firstFocus: what has the focus as it opens, instead of its first
+// button. describedBy: the text that is read out with its title.
 export function FormDialog({
   title,
+  describedBy,
+  firstFocus,
   onClose,
   keep,
   returnFocus,
   children,
 }: {
   title: string;
+  describedBy?: string;
+  firstFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
   keep: boolean;
   returnFocus: () => void;
@@ -150,16 +155,18 @@ export function FormDialog({
   useEffect(() => {
     const dialog = ref.current;
     const close = dialog && showModal(dialog);
+    firstFocus?.current?.focus();
     return () => {
       close?.();
       returnFocus();
     };
-  }, [returnFocus]);
+  }, [returnFocus, firstFocus]);
   useDialogClose(ref, onClose, keep);
   return (
     <dialog
       ref={ref}
       aria-labelledby={id}
+      aria-describedby={describedBy}
       className="bg-surface text-fg shadow-float m-0 mt-auto max-h-[90dvh] w-full max-w-none rounded-t-xl p-0 open:flex md:m-auto md:max-h-[calc(100dvh-4rem)] md:w-160 md:rounded-xl"
     >
       <div className="flex min-h-0 w-full flex-col">

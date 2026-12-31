@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 
+import { fromHere } from "../unsaved/focus";
 import type { ShortcutId } from "./registry";
 
 // What each shortcut does on the page as it is now (ADR-0036). A part of the page gives its shortcuts their actions for as long as it shows what they do, so a
@@ -29,8 +30,10 @@ export function useShortcut(id: ShortcutId, action: Action | null | undefined) {
 
 // follow does what a click on a link does, the focus included. Safari doesn't focus a clicked link; a key must, or the focus would stay on a page that is gone.
 export function follow(link: HTMLAnchorElement | null | undefined) {
-  link?.focus({ preventScroll: true });
-  link?.click();
+  fromHere(() => {
+    link?.focus({ preventScroll: true });
+    link?.click();
+  });
 }
 
 // openList opens the list of the shortcuts as its key does, but also while they are off. The button that was pressed gets the focus first, which Safari doesn't
