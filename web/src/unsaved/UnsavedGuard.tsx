@@ -5,15 +5,20 @@ import { Button } from "../components/ui";
 import { FormDialog } from "../components/Dialog";
 import { forgetAsked, useAsked } from "./ask";
 import { focusAgain, leavingFrom, markLeaving, watchPresses } from "./focus";
-import { isUnsaved, unsavedNow, useUnsavedNow, type Unsaved } from "./state";
+import { formNow, isUnsaved, useFormNow, type Unsaved } from "./state";
 
 // A save that ends sooner shows nothing (owner, 2026-12-31).
 const WAIT_MS = 300;
 
+// samePage: the router takes both for the same address, so its form stays.
+const samePage = (a: string, b: string) => page(a) === page(b);
+const page = (path: string) => path.replace(/\/+$/, "").toLowerCase();
+
 // UnsavedGuard asks before somebody leaves a page with a form that has unsaved changes (ADR-0005): once in the layout, for links, shortcuts, Back and
 // Forward alike. What replaces the address is the app's own doing, such as the way to the sign-in once a session has ended, and never asks.
 export function UnsavedGuard() {
-  const has = useUnsavedNow();
+  const form = useFormNow();
+  const has = form?.has;
   const open = useRef(false);
   const target = useRef<Element | null>(null);
 
@@ -34,8 +39,8 @@ export function UnsavedGuard() {
   }, [holds]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
-    if (!isUnsaved(unsavedNow()) || historyAction === NavigationType.Replace) return false;
-    if (currentLocation.pathname === nextLocation.pathname) return false;
+    if (!isUnsaved(formNow()?.has) || historyAction === NavigationType.Replace) return false;
+    if (samePage(currentLocation.pathname, nextLocation.pathname)) return false;
     // With the question open, the focus is in it; Back and Forward work all the same. While it waits, only the last thing somebody wanted counts.
     if (!open.current) {
       markLeaving(historyAction === NavigationType.Pop);
@@ -47,14 +52,12 @@ export function UnsavedGuard() {
   const asked = useAsked();
   // The router tells of an answer a moment later: until then this still is the navigation it was, but a second answer to it would throw.
   const answered = useRef<unknown>(undefined);
-  const [answer, setAnswer] = useState<unknown>();
-  const blocked = blocker.state === "blocked" && blocker !== answer;
+  const blocked = blocker.state === "blocked";
   const held = blocked || asked !== undefined;
   // once says whether it is the first answer to the navigation that is held back.
   const once = () => {
     if (answered.current === blocker) return false;
     answered.current = blocker;
-    setAnswer(blocker);
     return true;
   };
   const stay = () => {
@@ -67,15 +70,21 @@ export function UnsavedGuard() {
     else if (once()) blocker.proceed();
   };
 
-  // The form can go, or have nothing any more, without an answer: the session has ended, or another device stored the same.
+  // Without an answer the form can have nothing any more: saved, or another device stored the same. Or it can go, also with another one in its place at once,
+  // which has nothing yet: the session has ended, or a restore has replaced everything.
+  const first = useRef<string>(undefined);
   const settle = useEffectEvent(() => {
-    if (!held) return;
-    if (has === undefined) stay();
+    if (!held) {
+      first.current = undefined;
+      return;
+    }
+    first.current ??= form?.id;
+    if (has === undefined || form?.id !== first.current) stay();
     else if (has === "nothing") leave();
   });
   useEffect(() => {
     settle();
-  }, [held, has]);
+  }, [held, has, form?.id]);
 
   // Asked for after a navigation that still waits: that one is over.
   const last = useEffectEvent(() => {

@@ -16,6 +16,7 @@ function tell(next: typeof form) {
 }
 
 export const unsavedNow = () => form?.has;
+export const formNow = () => form;
 
 // isUnsaved says whether leaving now would lose something, or doesn't know yet that it won't.
 export const isUnsaved = (has: Unsaved | undefined): has is Exclude<Unsaved, "nothing"> =>
@@ -29,7 +30,8 @@ export function onUnsaved(heard: () => void): () => void {
   };
 }
 
-export const useUnsavedNow = () => useSyncExternalStore(onUnsaved, unsavedNow);
+// useFormNow is what the form on the page has, and which form that is.
+export const useFormNow = () => useSyncExternalStore(onUnsaved, formNow);
 
 // useUnsaved says what a form has, for as long as it is on the page. Settings' forms do it through useChoices.
 export function useUnsaved(has: Unsaved) {

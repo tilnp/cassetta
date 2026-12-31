@@ -165,8 +165,19 @@ it("puts the focus back on a link that was opened with Enter, also after a drag"
   expect(link("About", "Main")).toHaveFocus();
 });
 
-it("doesn't ask on the way to the same page", async () => {
+it("doesn't ask on the way to the same page, however its address is written", async () => {
   const page = await open();
+  for (const address of ["/settings/cover-art/", "/Settings/cover-art", "/settings/cover-art"]) {
+    await page.go(address);
+    await waitFor(() => {
+      expect(covers()).toBeEnabled();
+    });
+    await userEvent.click(covers());
+    await userEvent.click(link("Cover art"));
+    expect(question()).toBeNull();
+    expect(covers()).not.toBeChecked();
+    await userEvent.click(covers());
+  }
   await userEvent.click(covers());
   await userEvent.click(link("Cover art"));
   await page.go("/settings/cover-art#x");
@@ -742,6 +753,34 @@ describe("askFirst", () => {
   it("forgets both after Stay", async () => {
     const router = await doIt("changed");
     await act(() => router.navigate("/about"));
+  // As a restore does it: the settings are read again, and the form's skeleton takes its place.
+  it("forgets it if another form takes the place of the one it is about", async () => {
+    done = vi.fn<() => void>();
+    let swap: () => void = () => undefined;
+    function Swapped() {
+      const [form, setForm] = useState<"old" | "new">("old");
+      swap = () => {
+        act(() => {
+          setForm("new");
+        });
+      };
+      return (
+        <>
+          <Link to="/about">Away</Link>
+          <Form key={form} has={form === "old" ? "changed" : "nothing"} />
+          <UnsavedGuard />
+        </>
+      );
+    }
+    const { router } = renderAt("/", <Swapped />);
+    await userEvent.click(screen.getByRole("link", { name: "Away" }));
+    expect(question()).toBeVisible();
+    swap();
+    await act(() => Promise.resolve());
+    expect(question()).toBeNull();
+    expect(router.state.location.pathname).toBe("/");
+  });
+
     await answer("Stay");
     await act(() => Promise.resolve());
     expect(question()).toBeNull();
