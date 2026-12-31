@@ -64,7 +64,7 @@ export function Progress({
 // UploadProgress is how far an upload is (0 to 1). While it is there no keyboard shortcut works (shortcuts/rules.ts).
 export function UploadProgress({ value }: { value: number }) {
   return (
-    <div aria-live="polite" data-uploading>
+    <div aria-live="polite" data-no-shortcuts>
       <Progress
         label="Upload progress"
         value={value}

@@ -84,7 +84,7 @@ describe("when a shortcut may fire", () => {
       ["the page under a dialog", "<dialog open></dialog>"],
       ["a dialog", "<dialog open><button data-on>x</button></dialog>"],
       ["the page beside the period picker", "<div role='dialog'></div>"],
-      ["a page that uploads a file", "<div data-uploading></div>"],
+      ["a page that would lose something", "<div data-no-shortcuts></div>"],
     ])("may not on %s", (_, html) => {
       expect(on(html, s)).toBe(false);
     });

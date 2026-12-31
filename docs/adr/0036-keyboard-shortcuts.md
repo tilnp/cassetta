@@ -33,6 +33,7 @@ shortcut. On a layout without Latin letters the letters don't work.
 - with Ctrl, Alt or Meta held, or during text composition
 - while a dialog or the period picker is open
 - while a file is being uploaded: leaving the page would cancel an upload that may have run for minutes
+- on the setup page: most pages only lead back to it until the setup is done, with what was typed gone
 - when something on the page has used the key already
 - again while a key is held down
 
