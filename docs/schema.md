@@ -186,6 +186,7 @@ CREATE TABLE settings (                              -- timezone, timezone_rules
                                                      -- and what it restored), themes (ADR-0035: the admin's chosen
                                                      -- theme and own ones, {active, own: [{id, name, colors}]};
                                                      -- active "" until the first choice),
+                                                     -- keyboard_shortcuts (ADR-0036: whether the admin's are on),
                                                      -- separators, never-split list,
                                                      -- key_version, db_generation (ADR-0013: bumped by
                                                      -- stats-changing writes only), …

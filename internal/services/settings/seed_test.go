@@ -50,6 +50,7 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingSyncSchedule: `{"enabled":true,"intervalHours":6}`,
 		persistence.SettingCoverArt:     `true`,
 		persistence.SettingThemes:       `{"active":"","own":[]}`,
+		persistence.SettingShortcuts:    `true`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Defaults has %d keys, want %d: %v", len(got), len(want), got)

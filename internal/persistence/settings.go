@@ -38,6 +38,8 @@ const (
 	SettingCoversGeneration = "covers_generation"
 	// SettingThemes are the admin's own themes and which theme is chosen (a JSON domain/theme.Themes; ADR-0035).
 	SettingThemes = "themes"
+	// SettingShortcuts is whether the admin's keyboard shortcuts are on (a JSON boolean; ADR-0036). A guest's are their browser's.
+	SettingShortcuts = "keyboard_shortcuts"
 	// SettingCoverArt is whether covers are fetched and shown (a JSON boolean; ADR-0022).
 	SettingCoverArt = "cover_art"
 	// SettingArtKey is the key that signs the covers' addresses (ADR-0022): 32 random bytes in base64. A secret: never
