@@ -59,6 +59,11 @@ export async function runs(
   });
 }
 
+// shortcuts waits until the page knows whether the viewer's keyboard shortcuts are on (ADR-0036): until then no key does anything.
+export async function shortcuts(page: Page, want: "on" | "off" = "on"): Promise<void> {
+  await expect(page.locator("[data-shortcuts]")).toHaveAttribute("data-shortcuts", want);
+}
+
 // received collects every answer the page's browser gets from now on: its address, headers and body.
 export function received(page: Page): Promise<string>[] {
   const answers: Promise<string>[] = [];
