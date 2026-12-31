@@ -1,7 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { createBrowserRouter } from "react-router";
 
 import { App } from "./App";
+import { routes } from "./routes";
 import "./styles/index.css";
 import { followThemes, readAgain } from "./theme/page";
 
@@ -14,6 +16,6 @@ if (!root) throw new Error("#root element missing from index.html");
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App router={createBrowserRouter(routes())} />
   </StrictMode>,
 );
