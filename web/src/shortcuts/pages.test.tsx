@@ -188,6 +188,19 @@ describe("a letter", () => {
     },
   );
 
+  // Chromium sends one when a password manager or the autofill fills a field.
+  it("isn't a key event without a key", async () => {
+    const errors = vi.fn((e: ErrorEvent) => {
+      e.preventDefault();
+    });
+    window.addEventListener("error", errors);
+    app("/about");
+    await shortcutsAre("on");
+    fireEvent(document.body, new Event("keydown", { bubbles: true, cancelable: true }));
+    window.removeEventListener("error", errors);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it("does nothing under a dialog, and types into a field", async () => {
     app("/settings/sign-in");
     await shortcutsAre("on");
