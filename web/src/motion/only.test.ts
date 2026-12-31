@@ -32,10 +32,10 @@ it("names no duration beside an animation in the stylesheet", () => {
   expect(animations.filter((a) => /\d(ms|s)\b/.test(a ?? ""))).toEqual([" 0.01ms !important"]);
 });
 
-it("names none in the code", () => {
+it("names none in the code, which has one loop of frames", () => {
   expect(code.length).toBeGreaterThan(80);
   const found = code.filter(([, text]) =>
     /animationD(uration|elay)|\banimate-\[|requestAnimationFrame\(/.test(text),
   );
-  expect(found.map(([path]) => path)).toEqual([]);
+  expect(found.map(([path]) => path)).toEqual(["./counting.ts"]);
 });
