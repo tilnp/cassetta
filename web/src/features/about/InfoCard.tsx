@@ -1,9 +1,10 @@
 import { readBootstrap } from "../../bootstrap";
-import { Card } from "../../components/ui";
+import { Button, Card } from "../../components/ui";
+import { openList } from "../../shortcuts/actions";
 
 const REPOSITORY = "https://github.com/tilnp/cassetta";
 
-// InfoCard is the app's name and version, what it is, its source and its license (ADR-0031).
+// InfoCard is the app's name and version, what it is, its source and its license (ADR-0031), and the way to its keyboard shortcuts (ADR-0036).
 export function InfoCard() {
   const { version } = readBootstrap();
   return (
@@ -40,6 +41,14 @@ export function InfoCard() {
           </a>
         </dd>
       </dl>
+      <Button
+        className="mt-4"
+        onClick={(e) => {
+          openList(e.currentTarget);
+        }}
+      >
+        Keyboard shortcuts
+      </Button>
     </Card>
   );
 }
