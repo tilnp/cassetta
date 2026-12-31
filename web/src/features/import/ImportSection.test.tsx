@@ -18,6 +18,7 @@ import {
 import { AppRoutes } from "../../AppRoutes";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { press, shortcutsAre } from "../../test/shortcuts";
 
 const zip = () =>
   new File(["PK\u0003\u0004 fake"], "listenbrainz_listener.zip", { type: "application/zip" });
@@ -295,5 +296,35 @@ describe("ImportSection: leaving during an upload (review finding 2)", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     expect(aborted).toBe(true);
+  });
+
+  // A link is pressed on purpose; a letter can be typed for another window.
+  it("isn't what a keyboard shortcut does", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    useSyncs();
+    let aborted = false;
+    server.use(
+      http.post("/api/imports", ({ request }) => {
+        request.signal.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return new Promise<Response>(() => undefined);
+      }),
+    );
+    renderAt(DATA);
+    await shortcutsAre("on");
+    await upload();
+    await screen.findByRole("progressbar", { name: "Upload progress" });
+    for (const id of ["page.overview", "page.about", "settings.previous"] as const)
+      expect(press(id, {}, document.body)).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole("progressbar", { name: "Upload progress" })).toBeInTheDocument();
+    expect(aborted).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(press("page.about", {}, document.body)).toBe(false);
+    });
   });
 });
