@@ -18,13 +18,14 @@ const ARROWS = "input:not([type=checkbox]), [role=grid], [role=listbox], [role=m
 // The period picker is no <dialog>, but it has keys of its own too.
 const DIALOG = "dialog[open], [role=dialog]";
 
-// Leaving the page cancels an upload (components/upload.tsx), which can have taken many minutes.
-const UPLOAD = "[data-uploading]";
+// What a letter typed by mistake would lose: an upload, which leaving the page cancels (components/upload.tsx), and what is typed into the setup
+// (features/setup/SetupRoute.tsx).
+const KEEP = "[data-no-shortcuts]";
 
 // mayFire says whether a key press is free for a shortcut (ADR-0036).
 export function mayFire(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false;
-  if (document.querySelector(`${DIALOG}, ${UPLOAD}`)) return false;
+  if (document.querySelector(`${DIALOG}, ${KEEP}`)) return false;
   const at = e.target instanceof Element ? e.target : document.body;
   if (at.closest(TYPED)) return false;
   if (!e.key.startsWith("Arrow")) return true;

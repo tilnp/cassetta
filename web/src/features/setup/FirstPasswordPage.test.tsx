@@ -15,6 +15,7 @@ import {
 } from "../../test/handlers";
 import { renderAt, resetTab, showTab } from "../../test/render";
 import { server } from "../../test/server";
+import { press, shortcutsAre } from "../../test/shortcuts";
 
 afterEach(resetTab);
 
@@ -56,6 +57,18 @@ describe("the first password", () => {
     useSession("guest");
     useSetup(false, { passwordNeeded: true });
     useRestore();
+  });
+
+  // Every other page leads back here with the fields empty, and Settings, with the switch, too.
+  it("has no keyboard shortcuts, which would empty the fields", async () => {
+    renderAt("/setup");
+    await shortcutsAre("on");
+    await userEvent.type(await screen.findByLabelText("Setup code"), CODE);
+    for (const id of ["page.overview", "page.settings", "page.about", "list"] as const)
+      expect(press(id, {}, document.body)).toBe(true);
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(field("Setup code")).toHaveValue(CODE);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   // Until a password is set there is nothing else to see, for nobody.

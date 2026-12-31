@@ -7,7 +7,8 @@ import { RequireAdmin } from "../auth/RequireAdmin";
 import { FirstPasswordPage } from "./FirstPasswordPage";
 import { SetupPage } from "./SetupPage";
 
-// SetupRoute is /setup: the admin's password first, for whoever has the code, then the account, for the admin.
+// SetupRoute is /setup: the admin's password first, for whoever has the code, then the account, for the admin. No keyboard shortcut works there:
+// it would lose what is typed, and most pages only lead back here.
 export function SetupRoute() {
   const status = useSetupStatus();
   const unanswered = useUnanswered(status);
@@ -16,7 +17,11 @@ export function SetupRoute() {
 
   if (status.data?.passwordNeeded) {
     if (!cameFromPassword) setCameFromPassword(true);
-    return <FirstPasswordPage secureCookies={status.data.secureCookies} />;
+    return (
+      <div data-no-shortcuts className="contents">
+        <FirstPasswordPage secureCookies={status.data.secureCookies} />
+      </div>
+    );
   }
   // Without the status a visitor may be the one who has to set the password, and the sign-in would refuse everything.
   if (unanswered && !admin)
@@ -30,7 +35,9 @@ export function SetupRoute() {
   }
   return (
     <RequireAdmin>
-      <SetupPage focusFirst={cameFromPassword} />
+      <div data-no-shortcuts className="contents">
+        <SetupPage focusFirst={cameFromPassword} />
+      </div>
     </RequireAdmin>
   );
 }
