@@ -105,6 +105,7 @@ test("E2E_BROWSER picks the browser of every project, Chromium by default", () =
         "rewind-cards",
         "password",
         "admin-theme",
+        "admin-shortcuts",
         "covers",
         want,
         `${want}-wide-font`,
@@ -229,7 +230,7 @@ function listTests(browser: string, ...args: string[]): string[] {
 // depended on all the others, shard 1 ran everything and shard 2 nothing, without a word.
 test("the shards of a browser run every test, each its own part", () => {
   const shared =
-    /^\[(first-run|import|guest-access|rewind-cards|password|admin-theme|covers|backup)\]/;
+    /^\[(first-run|import|guest-access|rewind-cards|password|admin-theme|admin-shortcuts|covers|backup)\]/;
   const whole = listTests("webkit");
   const own = whole.filter((line) => !shared.test(line));
   assert.ok(own.length > 500, `${own.length} tests in the browser's projects`);

@@ -82,8 +82,9 @@ test("a guest sees only the allowed periods, no heatmap and no streak dates", as
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" })
     .click();
-  await expect(page.getByRole("region")).toHaveCount(1);
+  await expect(page.getByRole("region")).toHaveCount(2);
   await expect(page.getByRole("region", { name: "Appearance" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Keyboard shortcuts" })).toBeVisible();
   await admin.close();
 });
 
