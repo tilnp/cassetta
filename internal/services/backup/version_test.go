@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 
@@ -104,6 +105,9 @@ func TestRestoreVersion1(t *testing.T) {
 		if got, err := fresh.Setting(t.Context(), "rewind_cards"); err != nil || string(got) != `[]` {
 			t.Errorf("rewind_cards = %s, %v; want every card on", got, err)
 		}
+		if got, err := fresh.Setting(t.Context(), "keyboard_shortcuts"); err != nil || string(got) != `true` {
+			t.Errorf("keyboard_shortcuts = %s, %v; want them on", got, err)
+		}
 		if v, err := check.Run(t.Context(), fresh); err != nil || len(v) != 0 {
 			t.Errorf("invariants %v, %v", v, err)
 		}
@@ -123,7 +127,7 @@ func TestRestoreVersion2(t *testing.T) {
 	if err := backup.Derive(t.Context(), fresh); err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"rewind_cards": `[]`, "guest_rewind": chosenRewind} {
+	for key, want := range map[string]string{"rewind_cards": `[]`, "guest_rewind": chosenRewind, "keyboard_shortcuts": `true`} {
 		if got, err := fresh.Setting(t.Context(), key); err != nil || string(got) != want {
 			t.Errorf("%s = %s, %v; want %s", key, got, err, want)
 		}
@@ -204,7 +208,7 @@ func TestRestoreVersion3(t *testing.T) {
 	if err := backup.Derive(t.Context(), fresh); err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"themes": noThemes, "rewind_cards": `["duo"]`, "guest_rewind": chosenRewind} {
+	for key, want := range map[string]string{"themes": noThemes, "keyboard_shortcuts": `true`, "rewind_cards": `["duo"]`, "guest_rewind": chosenRewind} {
 		if got, err := fresh.Setting(t.Context(), key); err != nil || string(got) != want {
 			t.Errorf("%s = %s, %v; want %s", key, got, err, want)
 		}
@@ -255,6 +259,63 @@ func TestRestoreRefusesBadThemes(t *testing.T) {
 		file := older(t, backupfile.Version, "0.7.0", `["year"]`, `{"key":"themes","value":`+value+`}`+"\n")
 		if err := backup.Fill(t.Context(), file, freshStore(t)); !errors.Is(err, backupfile.ErrInvalid) {
 			t.Errorf("%s: %v, want ErrInvalid", name, err)
+		}
+	}
+}
+
+// A backup keeps whether the admin's keyboard shortcuts are on (ADR-0036). A database from before there were any, and a backup of version 4 made before they
+// joined it, have them on.
+func TestShortcutsRoundTrip(t *testing.T) {
+	for stored, want := range map[string]string{`true`: `true`, `false`: `false`, "": `true`} {
+		store, db := testStore(t)
+		sqlExec(t, db, fillCatalog)
+		if stored != "" {
+			sqlExec(t, db, `INSERT INTO settings (key, value) VALUES ('keyboard_shortcuts', '`+stored+`')`)
+		}
+		file := written(t, store)
+		if stored != "" && !strings.Contains(settingsIn(t, file), `{"key":"keyboard_shortcuts","value":`+stored+`}`) {
+			t.Errorf("%q isn't in the backup", stored)
+		}
+		fresh := freshStore(t)
+		if err := backup.Fill(t.Context(), opened(t, file), fresh); err != nil {
+			t.Errorf("%q: %v", stored, err)
+			continue
+		}
+		if got, err := fresh.Setting(t.Context(), "keyboard_shortcuts"); err != nil || string(got) != want {
+			t.Errorf("%q: keyboard_shortcuts = %s, %v; want %s", stored, got, err, want)
+		}
+	}
+	fresh := freshStore(t)
+	early := older(t, 4, "dev", `["year"]`, `{"key":"themes","value":`+ownThemes+`}`+"\n")
+	if err := backup.Fill(t.Context(), early, fresh); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"themes": ownThemes, "keyboard_shortcuts": `true`} {
+		if got, err := fresh.Setting(t.Context(), key); err != nil || string(got) != want {
+			t.Errorf("version 4 without the setting: %s = %s, %v; want %s", key, got, err, want)
+		}
+	}
+}
+
+// settingsIn is the settings file of a backup.
+func settingsIn(t *testing.T, file []byte) string {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := fs.ReadFile(z, "settings.ndjson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestRestoreRefusesDamagedShortcuts(t *testing.T) {
+	for _, value := range []string{`null`, `"on"`, `1`, `{"enabled":true}`} {
+		file := older(t, backupfile.Version, "0.7.0", `["year"]`, `{"key":"keyboard_shortcuts","value":`+value+`}`+"\n")
+		if err := backup.Fill(t.Context(), file, freshStore(t)); !errors.Is(err, backupfile.ErrInvalid) {
+			t.Errorf("%s: %v, want ErrInvalid", value, err)
 		}
 	}
 }

@@ -42,7 +42,7 @@ func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 			return nil, ErrInvalid
 		}
 		return mustJSON(canonical), nil // the calendar ones too
-	case persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore, persistence.SettingCoverArt:
+	case persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore, persistence.SettingCoverArt, persistence.SettingShortcuts:
 		on, err := strictly[bool](value)
 		if err != nil {
 			return nil, err

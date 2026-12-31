@@ -11,8 +11,8 @@ import (
 )
 
 // Format names a backup in its manifest, and Version is the format this binary writes. A table, a setting or a member that joins
-// the backup makes a new version (ADR-0019). Version 1 had no setting guest_rewind, version 2 no rewind_cards, version 3 no themes; a
-// restore fills them as an upgrade does.
+// the backup makes a new version (ADR-0019). Version 1 had no setting guest_rewind, version 2 no rewind_cards, version 3 no themes and no
+// keyboard_shortcuts; a restore fills them as an upgrade does.
 const (
 	Format  = "cassetta-backup"
 	Version = 4
