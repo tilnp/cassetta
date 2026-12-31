@@ -9,7 +9,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0002](0002-go-backend-three-layers.md) | Go backend in three layers | Accepted |
 | [0003](0003-sqlite-goose-sqlc.md) | SQLite with goose migrations and sqlc | Accepted (amended: replacing the database, reading it only) |
 | [0004](0004-openapi-spec-first-problem-json.md) | OpenAPI spec first, RFC 9457 errors | Accepted |
-| [0005](0005-frontend-stack-and-view-states.md) | Frontend stack and view-state model | Accepted (amended: own bar charts; themes) |
+| [0005](0005-frontend-stack-and-view-states.md) | Frontend stack and view-state model | Accepted (amended: own bar charts; themes; unsaved changes and the router) |
 | [0006](0006-listen-identity.md) | Listen identity | Accepted (amended after the export scan) |
 | [0007](0007-entities-and-match-keys.md) | Entities and match keys | Accepted |
 | [0008](0008-artist-credits.md) | Artist credits | Accepted (amended after the export scan; feat. parts in artist names) |
@@ -40,4 +40,4 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted (amended: the admin chooses the cards) |
 | [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards; the running week or month; no calendar periods in the statistics API) |
 | [0035](0035-themes.md) | Themes | Accepted |
-| [0036](0036-keyboard-shortcuts.md) | Keyboard shortcuts | Accepted |
+| [0036](0036-keyboard-shortcuts.md) | Keyboard shortcuts | Accepted (amended: other keys for Rewind's kinds and the sections of Settings) |

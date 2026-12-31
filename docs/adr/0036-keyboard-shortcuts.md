@@ -1,6 +1,6 @@
 # 0036. Keyboard shortcuts
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-31 (other keys for Rewind's kinds and the sections of Settings, after the owner had used them; asking about unsaved changes)
 - **Date:** 2026-12-31
 
 ## Context
@@ -19,8 +19,10 @@ it, so none can be missing from the list. No two on the same page have the same 
 **What there is:**
 
 - On every page a letter for each page of the navigation that the viewer has, and `?` for the list.
-- Left and right: the time frame on the overview, without Custom, which needs dates; the period in Rewind.
-- Shift with up and down: a longer or shorter kind of period in Rewind; the tab above or below in Settings. Plain up and down keep scrolling.
+- On the overview left and right: the time frame, without Custom, which needs dates. In Rewind: the period.
+- Shift with right and left: a longer or shorter kind of period in Rewind, in the order the page shows them.
+- In Settings left and right: the previous or next section.
+- Up and down are never a shortcut, so they keep scrolling.
 - Nothing wraps around at an end.
 
 **Letters go by the character typed,** not by the key's place, so they are where the keyboard's layout has them. `?` is the character too, whatever it takes to type it. Caps Lock makes no difference; Shift with a letter is no
@@ -37,15 +39,17 @@ shortcut. On a layout without Latin letters the letters don't work.
 - when something on the page has used the key already
 - again while a key is held down
 
-The arrow keys also stay with a focused control that uses them: radio buttons, sliders, the heatmap, charts, menus. Shift with up and down stays with the browser while text is selected, since it extends the selection.
+The arrow keys also stay with a focused control that uses them: radio buttons, sliders, the heatmap, charts, menus. Shift with left and right stays with the browser while text is selected, since it extends the selection.
 
-**An area that scrolls sideways** needs left and right for itself while it has the focus. Outside dialogs there is only one, the row of tabs in Settings on a phone, and Settings has no shortcut on left and right. So there is
-no code for it. A test fails if another one appears; if it is on the overview or in Rewind, the shortcuts must leave it alone.
+**An area that scrolls sideways** needs left and right for itself while it has the focus. The row of sections in Settings, on a phone, is the one exception: there left and right change the section, and the row scrolls until that
+section is fully in view, so every part of it can still be reached with the keyboard. Outside dialogs there is no other such area. A test fails if one appears; where left and right are shortcuts, they must leave it alone.
 
 **Esc and Enter are no shortcuts of ours.** Esc closes what is open, by the browser's dialogs and by the parts that open something. Enter presses the focused button or sends the form the focus is in. The list names both. No
 listener confirms anything on Enter: that could start a restore or delete something.
 
-**Focus.** A letter focuses the navigation's link and clicks it, so everything after it is as after a click on that link. A tab in Settings does the same with its link, because the page that may have had the focus is gone.
+**Unsaved changes.** A shortcut that leaves a settings form with unsaved changes asks first, as a click on the same link does (ADR-0005).
+
+**Focus.** A letter focuses the navigation's link and clicks it, so everything after it is as after a click on that link. A section in Settings does the same with its link, because the page that may have had the focus is gone.
 The time frame, the period and its kind leave the focus where it is, and a status line that is only read out says the new choice.
 
 **They can be turned off,** by a switch in Settings › Appearance, on by default, for the admin and each guest separately:
