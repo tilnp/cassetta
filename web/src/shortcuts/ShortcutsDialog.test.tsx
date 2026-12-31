@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../api/client";
 import {
@@ -8,6 +8,7 @@ import {
   useRewindPeriods,
   useSession,
   useSettings,
+  useStoredShortcuts,
   useSyncs,
   useViewer,
 } from "../test/handlers";
@@ -203,4 +204,67 @@ describe("the list of the keyboard shortcuts", () => {
       expect(closed()).toBe(true);
     },
   );
+});
+
+describe("the button on the About page", () => {
+  const button = () => screen.findByRole("button", { name: "Keyboard shortcuts" });
+  const OFF = "Keyboard shortcuts are off.";
+  const UNKNOWN = /^They don't work yet/;
+
+  it.each(["admin", "guest"] as const)(
+    "opens the list for the %s, and gets the focus back",
+    async (role) => {
+      useSession(role);
+      renderAt("/about");
+      await shortcutsAre("on");
+      fireEvent.click(await button()); // without the focus, as in Safari
+      expect(dialog()).toBeVisible();
+      expect(screen.queryByText(OFF)).toBeNull();
+      expect(screen.queryByText(UNKNOWN)).toBeNull();
+      await userEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+      expect(closed()).toBe(true);
+      expect(await button()).toHaveFocus();
+    },
+  );
+
+  it.each(["admin", "guest"] as const)(
+    "says to the %s that they are off, with the way to the switch",
+    async (role) => {
+      useSession(role);
+      if (role === "admin") useStoredShortcuts(false);
+      else {
+        localStorage.setItem(KEY, "off");
+        readAgain();
+      }
+      renderAt("/about");
+      await shortcutsAre("off");
+      await userEvent.click(await button());
+      expect(within(dialog()).getByText(OFF)).toBeVisible();
+      expect(Object.keys(listed())).toContain("Always, also when they are off");
+      expect(
+        within(dialog()).getByRole("link", { name: /^Turn keyboard shortcuts/ }),
+      ).toBeVisible();
+    },
+  );
+
+  it("opens it too when the server can't be reached, and says that they don't work yet", async () => {
+    server.use(http.all("*", () => HttpResponse.error()));
+    renderAt("/about");
+    await userEvent.click(await button());
+    expect(within(dialog()).getByText(UNKNOWN)).toBeVisible();
+    expect(Object.keys(listed())).toEqual([
+      "On every page",
+      "Settings",
+      "Always, also when they are off",
+    ]);
+  });
+
+  it("has a line for touch screens, which may have no keyboard", async () => {
+    renderAt("/about");
+    await userEvent.click(await button());
+    expect(within(dialog()).getByText(/^You need a keyboard for these/)).toHaveClass(
+      "hidden",
+      "pointer-coarse:block",
+    );
+  });
 });

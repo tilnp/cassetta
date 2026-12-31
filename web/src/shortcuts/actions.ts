@@ -32,3 +32,10 @@ export function follow(link: HTMLAnchorElement | null | undefined) {
   link?.focus({ preventScroll: true });
   link?.click();
 }
+
+// openList opens the list of the shortcuts as its key does, but also while they are off. The button that was pressed gets the focus first, which Safari doesn't
+// do, so that it comes back to it.
+export function openList(button: HTMLElement) {
+  button.focus({ preventScroll: true });
+  actionOf("list")?.();
+}
