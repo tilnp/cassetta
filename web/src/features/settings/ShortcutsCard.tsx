@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
 import { useIsAdmin } from "../../api/session";
-import { useAdminShortcuts, useSwitchShortcuts } from "../../api/shortcuts";
+import { useAdminShortcuts, useSwitchingTo, useSwitchShortcuts } from "../../api/shortcuts";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Card } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
@@ -31,10 +31,11 @@ function AdminSwitch() {
 
 function AdminCard({ stored }: { stored?: Schemas["KeyboardShortcuts"] }) {
   const change = useSwitchShortcuts();
-  const [picked, setPicked] = useState<boolean>(); // until it is stored
+  const switching = useSwitchingTo();
+  const [picked, setPicked] = useState<boolean>(); // the mutation says that it runs a moment after the click
   return (
     <Switch
-      on={picked ?? stored?.enabled ?? true}
+      on={picked ?? switching ?? stored?.enabled ?? true}
       disabled={!stored}
       onSwitch={(on) => {
         setPicked(on);
