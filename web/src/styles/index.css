@@ -237,3 +237,30 @@ dialog[open] {
 [data-count]::before {
   content: attr(data-count);
 }
+
+/* The heatmap's squares appear from left to right: one cover in the card's color slides off them, so not one of the hundreds of squares has an animation of
+   its own, which a slow phone would feel. Its edge is soft, --edge wide (a column is 0.875 rem), so the columns fade in one after another.
+   For whole columns without a fade: --edge: 0rem and --pace: steps(var(--weeks)). */
+@keyframes uncover {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+[data-heat-cover] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-heat-cover]::before {
+  --edge: 3.5rem;
+  --pace: linear;
+  content: "";
+  position: absolute;
+  /* With the last column's gap: a step of the weeks is then a column. */
+  inset: 0 -0.1875rem 0 calc(-1 * var(--edge));
+  background: linear-gradient(to right, transparent, var(--color-surface) var(--edge));
+  animation: uncover var(--motion-heatmap) var(--pace) forwards;
+}
