@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { Schemas } from "../../api/client";
 import { totals } from "../../test/handlers";
+import { frames, setMotion } from "../../test/motion";
 import { formatListeningTime, StatsBlock } from "./StatsBlock";
 
 function streaks(over: Partial<Schemas["Streaks"]> = {}): Schemas["Streaks"] {
@@ -196,5 +197,66 @@ describe("StatsBlock", () => {
         .getAllByRole("term")
         .map((d) => d.textContent),
     ).toContain("Plays");
+  });
+});
+
+// docs/design.md (Motion): the eight numbers count up together when the stats appear, and never again.
+describe("the numbers counting up", () => {
+  const counting = () =>
+    [...document.querySelectorAll("[data-counting]")].map((e) => e.firstChild?.textContent);
+
+  it("is all eight, once", () => {
+    setMotion({ count: "900ms" });
+    const { run } = frames();
+    const { rerender } = render(<StatsBlock />);
+    expect(counting()).toEqual([]); // the skeleton has none
+    rerender(<StatsBlock totals={t} streaks={streaks()} />);
+    expect(counting()).toEqual([
+      "123,456",
+      "50,240",
+      "9,876",
+      "37.3",
+      "2,100",
+      "1,204",
+      "4,321",
+      "12",
+    ]);
+    expect(tile("Longest streak")).toHaveTextContent(/^12 days$/);
+    run(0);
+    run(900);
+    expect(counting()).toEqual([]);
+    rerender(<StatsBlock totals={{ ...t }} streaks={streaks()} />); // read again: the same,
+    rerender(<StatsBlock totals={{ ...t, plays: 50241 }} streaks={streaks()} />); // and with one more
+    expect(counting()).toEqual([]);
+    expect(tile("Plays")).toHaveTextContent(/^50,241$/);
+  });
+
+  it("ends for one that changes meanwhile", () => {
+    setMotion({ count: "900ms" });
+    const { run } = frames();
+    const { rerender } = render(<StatsBlock totals={t} streaks={streaks()} />);
+    run(0);
+    run(300);
+    rerender(<StatsBlock totals={{ ...t, plays: 50241 }} streaks={streaks()} />);
+    expect(counting()).toHaveLength(7);
+    expect(tile("Plays").innerHTML).toMatch(/>50,241<\/span>$/);
+  });
+
+  it("leaves the listening time a button: a press shows the next unit at once", async () => {
+    setMotion({ count: "900ms" });
+    const { run } = frames();
+    render(<StatsBlock totals={t} streaks={streaks()} />);
+    run(0);
+    run(300);
+    const time = screen.getByRole("button", {
+      name: "Listening time: 123,456 minutes. Show in hours",
+    });
+    await userEvent.click(time);
+    expect(time).toHaveAccessibleName("Listening time: 2,058 hours. Show in days");
+    expect(counting()).toHaveLength(7);
+    await userEvent.click(time);
+    await userEvent.click(time);
+    expect(time).toHaveAccessibleName("Listening time: 123,456 minutes. Show in hours");
+    expect(counting()).toHaveLength(7);
   });
 });
