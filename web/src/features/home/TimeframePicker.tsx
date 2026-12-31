@@ -5,7 +5,9 @@ import type { Schemas } from "../../api/client";
 import { FormMessage } from "../../components/form";
 import { Segments } from "../../components/Segments";
 import { Button, Skeleton } from "../../components/ui";
+import { useShortcut } from "../../shortcuts/actions";
 import {
+  fixedKinds,
   isValidDate,
   isValidMonth,
   monthRange,
@@ -120,6 +122,28 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
   );
 }
 
+// useSteps gives the shortcuts for the time frames beside this one (ADR-0036). A custom range has dates to enter, so no key leads to it; from it, the previous one
+// is the last of the others.
+function useSteps(viewer: Schemas["Viewer"], value: Timeframe) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const fixed = fixedKinds(viewer);
+  const custom = value.kind === "custom";
+  const at = custom ? fixed.length : fixed.findIndex(([kind]) => kind === value.kind);
+  const steps = fixed.length > (custom ? 0 : 1);
+  const step = (by: -1 | 1) => {
+    if (!steps) return undefined;
+    const to = fixed[at + by];
+    if (!to) return null;
+    return () => {
+      void navigate({ pathname, search: kindOnly(to[0]) });
+      return to[2];
+    };
+  };
+  useShortcut("overview.previous", step(-1));
+  useShortcut("overview.next", step(1));
+}
+
 // TimeframePicker chooses the top lists' timeframe (docs/design.md): one segmented control of links, Day, Week,
 // Month and Year (the rolling last 24 hours, 7, 30 and 365 days, each segment's title naming its window), All and
 // Custom, and for Custom the range to its right, on the same row. On phones the segments share the width. Only the viewer's kinds show; the address
@@ -132,6 +156,7 @@ export function TimeframePicker({
   value: Timeframe;
 }) {
   const { pathname } = useLocation();
+  useSteps(viewer, value);
   return (
     <div className={ROW} data-geometry="picker">
       <Segments
