@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 
 import { rewindOffers } from "../../test/handlers";
+import { Shortcuts } from "../../shortcuts/Shortcuts";
 import { renderAt } from "../../test/render";
+import { press, said } from "../../test/shortcuts";
 import { parsePeriod, type Offer } from "./periods";
 import { RewindHeader } from "./RewindHeader";
 
@@ -21,7 +23,9 @@ function show(address: string, offers: Offer[] | null = rewindOffers(), beside: 
       <RewindHeader period={period} offers={offers ?? undefined} kinds={["week", "all-time"]} />
       <Where />
       {beside}
+      <Shortcuts />
     </>,
+    "guest",
   );
 }
 
@@ -121,67 +125,52 @@ describe("the header of Rewind", () => {
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
-  describe("with the arrow keys", () => {
+  describe("with its shortcuts", () => {
     const at = () => screen.getByLabelText("address").textContent;
-    const press = (key: string, init: object = {}, on: Element = document.body) =>
-      fireEvent.keyDown(on, { key, ...init });
 
     it.each([
-      ["ArrowLeft", "/rewind/2025-02"],
-      ["ArrowRight", "/rewind/2025-04"],
-      ["ArrowUp", "/rewind/2025-03"],
-      ["ArrowDown", "/rewind/2025-03"],
-    ])("%s leads to %s", (key, want) => {
-      show("2025-03");
-      press(key);
-      expect(at()).toBe(want);
+      ["rewind.previous", "2025-03", "2025-02", "February 2025"],
+      ["rewind.next", "2025-03", "2025-04", "April 2025"],
+      ["rewind.previous", "2025", "2024", "2024"],
+      ["rewind.next", "2025-W14", "2025-W15", "Week 15, 2025"],
+      ["rewind.next", "2026-11", "2026-12", "December 2026, upcoming"],
+    ] as const)("%s leads from %s to %s, and says so", (id, from, to, title) => {
+      show(from);
+      expect(press(id)).toBe(false);
+      expect(at()).toBe(`/rewind/${to}`);
+      expect(said()).toBe(title);
+      expect(document.body).toHaveFocus(); // it stays where it was
     });
 
-    it("stays at an end", () => {
-      show("2024");
-      press("ArrowLeft");
-      expect(at()).toBe("/rewind/2024");
+    it.each([
+      ["rewind.previous", "2024"],
+      ["rewind.next", "2026-12"],
+    ] as const)("%s stays at an end, %s, and keeps the key", (id, end) => {
+      show(end);
+      expect(press(id)).toBe(false);
+      expect(at()).toBe(`/rewind/${end}`);
+      expect(said()).toBe("");
     });
 
-    it("does nothing for all time", () => {
-      show("all");
-      press("ArrowLeft");
+    it("has no steps for all time, nor while the periods load", () => {
+      const { unmount } = show("all");
+      expect(press("rewind.previous")).toBe(true);
       expect(at()).toBe("/rewind/all");
+      unmount();
+      show("2025-03", null);
+      expect(press("rewind.previous")).toBe(true);
+      expect(at()).toBe("/rewind/2025-03");
     });
 
-    // Alt and the arrow is the browser's way back; a held key would ask for every period on its way.
-    it.each([
-      { altKey: true },
-      { ctrlKey: true },
-      { metaKey: true },
-      { shiftKey: true },
-      { repeat: true },
-    ])("leaves %o alone", (init) => {
+    it("steps once, however long the key is held: each step would ask for a period on the way", () => {
       show("2025-03");
-      expect(press("ArrowLeft", init)).toBe(true);
+      expect(press("rewind.previous", { repeat: true })).toBe(false);
       expect(at()).toBe("/rewind/2025-03");
     });
 
-    it.each([
-      ["a field", <input key="" data-testid="on" />],
-      ["a text area", <textarea key="" data-testid="on" />],
-      ["a select", <select key="" data-testid="on" />],
-      [
-        "editable text",
-        <div key="" data-testid="on" contentEditable suppressContentEditableWarning />,
-      ],
-      ["a menu", <div key="" data-testid="on" role="menu" />],
-      ["a chart", <div key="" data-testid="on" role="listbox" />],
-      ["a grid", <div key="" data-testid="on" role="grid" />],
-    ])("leaves %s its own", (_, element) => {
-      show("2025-03", rewindOffers(), element);
-      expect(press("ArrowLeft", {}, screen.getByTestId("on"))).toBe(true);
-      expect(at()).toBe("/rewind/2025-03");
-    });
-
-    it("does nothing under an open dialog, wherever the focus is", () => {
-      show("2025-03", rewindOffers(), <dialog open />);
-      press("ArrowLeft");
+    it("leaves the arrow keys to a chart or a menu in it", () => {
+      show("2025-03", rewindOffers(), <div data-testid="on" role="listbox" />);
+      expect(press("rewind.previous", {}, screen.getByTestId("on"))).toBe(true);
       expect(at()).toBe("/rewind/2025-03");
     });
 
@@ -189,27 +178,12 @@ describe("the header of Rewind", () => {
       show("2025-03");
       fireEvent.click(screen.getByRole("button", { name: "March 2025" }));
       const panel = screen.getByRole("dialog", { name: "Choose a month" });
-      press("ArrowLeft", {}, within(panel).getByRole("link", { current: true }));
-      press("ArrowLeft");
+      press("rewind.previous", {}, within(panel).getByRole("link", { current: true }));
+      press("rewind.previous", {}, document.body);
       expect(at()).toBe("/rewind/2025-03");
-      press("Escape", {}, panel);
-      press("ArrowLeft");
+      fireEvent.keyDown(panel, { key: "Escape" });
+      press("rewind.previous", {}, document.body);
       expect(at()).toBe("/rewind/2025-02");
-    });
-
-    it("leaves a key alone that something on the page has used", () => {
-      show(
-        "2025-03",
-        rewindOffers(),
-        <button
-          data-testid="on"
-          onKeyDown={(e) => {
-            e.preventDefault();
-          }}
-        />,
-      );
-      press("ArrowLeft", {}, screen.getByTestId("on"));
-      expect(at()).toBe("/rewind/2025-03");
     });
   });
 

@@ -9,6 +9,7 @@ import {
   expectSameGeometry,
   geometry,
   settled,
+  shortcuts,
   signIn,
   skeletonGeometry,
 } from "./helpers";
@@ -84,6 +85,7 @@ test("the admin finds a year, a month and a week with listens", async ({ page })
 
   await kind(page, "Month").click();
   await expect(page.getByRole("heading", { name: "No listens in December 2023" })).toBeVisible();
+  await shortcuts(page);
   await page.keyboard.press("ArrowLeft");
   await opened(page, "November 2023");
   await expect(page).toHaveURL("/rewind/2023-11");
@@ -172,6 +174,7 @@ test("the steps keep the focus at an end, and on the way back", async ({ page })
   const previous = steps.getByRole("link", { name: /^Previous/ });
   await expect(previous).toHaveAttribute("aria-disabled", "true");
   await expect(previous).toBeFocused();
+  await shortcuts(page);
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL("/rewind/2025");
   await expect(previous).toHaveAttribute("href", "/rewind/2024");
@@ -180,6 +183,7 @@ test("the steps keep the focus at an end, and on the way back", async ({ page })
 
 test("the arrow keys belong to a chart that has the focus", async ({ page }) => {
   await openYear(page);
+  await shortcuts(page);
   await page.getByRole("listbox").first().focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL("/rewind/2025");
