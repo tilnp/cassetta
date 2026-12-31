@@ -67,6 +67,9 @@ function GuestSwitch() {
   );
 }
 
+// The visit that the list's link last led to the switch. Not in the component: the card can come back at the same address, after a restore for example.
+let led: string | undefined;
+
 function Switch({
   on,
   disabled = false,
@@ -83,10 +86,9 @@ function Switch({
   // The list of the shortcuts links here: the switch then gets the focus, once for each time it is followed.
   const { hash, key } = useLocation();
   const box = useRef<HTMLInputElement>(null);
-  const led = useRef<string>(undefined);
   useEffect(() => {
-    if (disabled || hash !== SWITCH.hash || led.current === key) return;
-    led.current = key;
+    if (disabled || hash !== SWITCH.hash || led === key) return;
+    led = key;
     box.current?.focus();
   }, [disabled, hash, key]);
   return (
