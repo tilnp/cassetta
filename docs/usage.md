@@ -254,7 +254,7 @@ A screen reader in its reading mode uses single letters and the arrow keys itsel
 ## Changes you haven't saved
 
 If you leave a form in Settings with changes in it, Cassetta asks first, whether you click a link, press a key, go back or sign out. **Stay** keeps the form as it is; Esc does the same. **Discard changes** goes on without them.
-The theme editor asks before it closes.
+The theme editor asks before it closes, also for a theme you have imported but not saved.
 
 - **While a save is still running,** Cassetta waits for it and then goes on by itself. If that takes longer than a moment, it says so, and you can leave anyway.
 - **Closing or reloading the tab:** the browser asks, in its own words. Phones often don't.
