@@ -264,3 +264,28 @@ dialog[open] {
   background: linear-gradient(to right, transparent, var(--color-surface) var(--edge));
   animation: uncover var(--motion-heatmap) var(--pace) forwards;
 }
+
+/* The custom range comes out of the control it is beside, or on a phone below (TimeframePicker.tsx). */
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes slide-in-beside {
+  from {
+    opacity: 0;
+    transform: translateX(-1rem);
+  }
+}
+
+[data-slide-in] {
+  animation: slide-in var(--motion-enter) ease-out;
+}
+
+@media (width >= 48rem) {
+  [data-slide-in] {
+    animation-name: slide-in-beside;
+  }
+}
