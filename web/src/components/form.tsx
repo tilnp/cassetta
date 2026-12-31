@@ -1,4 +1,10 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+} from "react";
 
 import { AlertIcon } from "./icons";
 
@@ -102,6 +108,7 @@ export function CheckboxField({
   label: string;
   hint?: ReactNode;
   help?: ReactNode;
+  ref?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const hintId = `${id}-hint`;
