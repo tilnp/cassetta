@@ -92,6 +92,42 @@ describe("the admin's switch", () => {
     expect(within(card()).getByText(/Guests choose for themselves/)).toBeVisible();
   });
 
+  // An import can hold the database for many seconds.
+  it("off counts from the click on, not only once it is stored; on waits for it", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    server.use(
+      http.put(
+        "/api/settings/keyboard-shortcuts",
+        () =>
+          new Promise<Response>((r) => {
+            answer = r;
+          }),
+      ),
+    );
+    renderAt(PATH);
+    await shortcutsAre("on");
+    await userEvent.click(await box());
+    await shortcutsAre("off");
+    expect(listOpens()).toBe(false);
+    // Another page and back: still off, and shown so.
+    await userEvent.click(screen.getByRole("link", { name: "Account" }));
+    await userEvent.click(screen.getByRole("link", { name: "Appearance" }));
+    expect(await box()).not.toBeChecked();
+    answer(HttpResponse.json({ enabled: false }));
+    await waitFor(async () => {
+      expect(await box()).not.toBeChecked();
+    });
+    await shortcutsAre("off");
+
+    await userEvent.click(await box());
+    expect(await box()).toBeChecked();
+    await shortcutsAre("off");
+    await waitFor(async () => {
+      answer(HttpResponse.json({ enabled: true }));
+      await shortcutsAre("on");
+    });
+  });
+
   it("goes back when it can't be stored, and says so; the shortcuts stay as they were", async () => {
     server.use(http.put("/api/settings/keyboard-shortcuts", () => problem(500)));
     renderAt(PATH);
