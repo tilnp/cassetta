@@ -445,6 +445,55 @@ describe("during a save", () => {
     expect(address()).toBe("/about");
   });
 
+  // The router tells the page of an answer only a moment later: until then the question still looks open, and React Router throws at a second answer.
+  describe("in the moment after an answer", () => {
+    const at = (name: string) => screen.getByRole("button", { name });
+
+    it("doesn't leave twice when the save ends right after Leave anyway", async () => {
+      const address = await start();
+      await after(300);
+      await act(async () => {
+        at("Leave anyway").click();
+        await Promise.resolve();
+        show("nothing");
+      });
+      await after(0);
+      expect(address()).toBe("/about");
+      expect(screen.queryByText("Something went wrong")).toBeNull();
+    });
+
+    it("doesn't leave twice after a double click", async () => {
+      const thrown = vi.fn((e: ErrorEvent) => {
+        e.preventDefault();
+      });
+      window.addEventListener("error", thrown);
+      const address = await start();
+      show("changed");
+      const discard = at("Discard changes");
+      act(() => {
+        discard.click();
+        discard.click();
+      });
+      await after(0);
+      window.removeEventListener("error", thrown);
+      expect(address()).toBe("/about");
+      expect(thrown).not.toHaveBeenCalled();
+    });
+
+    it("stays when the save ends right after Stay", async () => {
+      const address = await start();
+      await after(300);
+      await act(async () => {
+        at("Stay").click();
+        await Promise.resolve();
+        show("nothing");
+      });
+      await after(1000);
+      expect(address()).toBe("/");
+      expect(screen.queryByText("Something went wrong")).toBeNull();
+    });
+  });
+
   it("goes nowhere after Stay, whatever becomes of the save", async () => {
     const address = await start();
     await after(300);
