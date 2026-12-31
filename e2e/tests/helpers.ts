@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, type Page, type Route } from "@playwright/test";
 
 import { releaseNotes } from "../../web/src/features/about/changelog.ts";
+import { SHORTCUTS, type ShortcutId } from "../../web/src/shortcuts/registry.ts";
 import { adminPassword, logOf } from "../playwright.config";
 
 export const csrf = { "X-Cassetta-CSRF": "1" };
@@ -62,6 +63,12 @@ export async function runs(
 // shortcuts waits until the page knows whether the viewer's keyboard shortcuts are on (ADR-0036): until then no key does anything.
 export async function shortcuts(page: Page, want: "on" | "off" = "on"): Promise<void> {
   await expect(page.locator("[data-shortcuts]")).toHaveAttribute("data-shortcuts", want);
+}
+
+// pressShortcut presses a shortcut's key as the page's registry has it.
+export async function pressShortcut(page: Page, id: ShortcutId): Promise<void> {
+  const s = SHORTCUTS.find((s) => s.id === id)!;
+  await page.keyboard.press("shift" in s ? `Shift+${s.key}` : s.key);
 }
 
 // received collects every answer the page's browser gets from now on: its address, headers and body.

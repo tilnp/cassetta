@@ -83,7 +83,7 @@ function app(url: string, dir: string) {
 }
 
 const OWN_PROJECT =
-  /(first-run|import|guest-access|rewind-cards|password|admin-theme|covers|backup)\.spec\.ts$/;
+  /(first-run|import|guest-access|rewind-cards|password|admin-theme|admin-shortcuts|covers|backup)\.spec\.ts$/;
 
 export default defineConfig<Fonts>({
   testDir: "tests",
@@ -98,7 +98,7 @@ export default defineConfig<Fonts>({
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
   // guest access and puts the default back), then rewind-cards (which switches cards of Rewind off, and on again), then password (which
-  // changes it, and so ends every session, and puts it back), then admin-theme (which chooses the admin's theme, and Automatic at the end), then covers (which takes the fake archive down and switches covers off, and puts
+  // changes it, and so ends every session, and puts it back), then admin-theme (which chooses the admin's theme, and Automatic at the end), then admin-shortcuts (which switches the admin's keyboard shortcuts off, and on at the end), then covers (which takes the fake archive down and switches covers off, and puts
   // both back), then everything else, in a project named after the browser, and beside it the tests of what fits (LAYOUT) once
   // more in a wide font (tests/fixtures.ts), and last backup (a restore replaces everything, the import that the others look at with it).
   // backup is a teardown, not a project that depends on the browser's: Playwright divides only projects that no other one depends on,
@@ -137,9 +137,15 @@ export default defineConfig<Fonts>({
       use: { ...browser.device },
     },
     {
+      name: "admin-shortcuts",
+      testMatch: /admin-shortcuts\.spec\.ts$/,
+      dependencies: ["admin-theme"],
+      use: { ...browser.device },
+    },
+    {
       name: "covers",
       testMatch: /covers\.spec\.ts$/,
-      dependencies: ["admin-theme"],
+      dependencies: ["admin-shortcuts"],
       teardown: "backup",
       use: { ...browser.device },
     },
