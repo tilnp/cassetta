@@ -5,6 +5,7 @@ import type { Schemas } from "../../api/client";
 import { FormMessage } from "../../components/form";
 import { Segments } from "../../components/Segments";
 import { Button, Skeleton } from "../../components/ui";
+import { moves } from "../../motion/timing";
 import { useShortcut } from "../../shortcuts/actions";
 import {
   fixedKinds,
@@ -38,7 +39,15 @@ function kindOnly(kind: TimeframeKind): string {
   return `?${new URLSearchParams({ timeframe: kind }).toString()}`;
 }
 
-function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: boolean }) {
+function CustomRow({
+  value,
+  wholeMonths,
+  slides = false,
+}: {
+  value: CustomRange;
+  wholeMonths: boolean;
+  slides?: boolean;
+}) {
   const go = useGo();
   const cut = (d: string) => (wholeMonths ? d.slice(0, 7) : d);
   const [from, setFrom] = useState(cut(value.from));
@@ -77,6 +86,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
       <form
         onSubmit={submit}
         aria-label="Custom range"
+        data-slide-in={slides || undefined}
         className="flex w-full flex-wrap items-end gap-2 md:w-auto md:flex-nowrap md:items-center"
       >
         <div className={FIELD}>
@@ -157,6 +167,14 @@ export function TimeframePicker({
 }) {
   const { pathname } = useLocation();
   useSteps(viewer, value);
+  // The range slides in for as long as it is the one that was there when Custom was chosen on this page: another range (Apply) is there at once.
+  const range = value.kind === "custom" ? `${value.from}/${value.to}` : null;
+  const [before, setBefore] = useState(range);
+  const [slides, setSlides] = useState(false);
+  if (before !== range) {
+    setBefore(range);
+    setSlides(before === null && moves("enter"));
+  }
   return (
     <div className={ROW} data-geometry="picker">
       <Segments
@@ -171,7 +189,8 @@ export function TimeframePicker({
       />
       {value.kind === "custom" && (
         <CustomRow
-          key={`${value.from}/${value.to}`}
+          key={range}
+          slides={slides}
           value={value}
           wholeMonths={viewer.customRangeWholeMonths}
         />

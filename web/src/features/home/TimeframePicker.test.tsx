@@ -5,6 +5,7 @@ import { useLocation, useSearchParams } from "react-router";
 import type { Schemas } from "../../api/client";
 import { Shortcuts } from "../../shortcuts/Shortcuts";
 import { viewer as viewerOf } from "../../test/handlers";
+import { setMotion } from "../../test/motion";
 import { renderAt } from "../../test/render";
 import { press, said } from "../../test/shortcuts";
 import { parseTimeframe } from "../../timeframes";
@@ -296,5 +297,47 @@ describe("the shortcuts for the time frame", () => {
     open("custom");
     expect(press("overview.previous", {}, screen.getByLabelText("From"))).toBe(true);
     expect(at()).toBe("custom");
+  });
+});
+
+// docs/design.md (Motion): the custom range's fields slide in when Custom is chosen on the open page.
+describe("the custom range's entrance", () => {
+  const form = () => screen.getByRole("form", { name: "Custom range" });
+  const custom = () => userEvent.click(segments().getByRole("link", { name: "Custom" }));
+
+  beforeEach(() => {
+    setMotion({ enter: "180ms" });
+  });
+
+  it("is there when Custom is chosen, each time", async () => {
+    renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);
+    await custom();
+    expect(form()).toHaveAttribute("data-slide-in");
+    await userEvent.click(segments().getByRole("link", { name: "Year" }));
+    expect(screen.queryByRole("form")).toBeNull();
+    await custom();
+    expect(form()).toHaveAttribute("data-slide-in");
+  });
+
+  it("isn't when the page opens with it: the skeleton has shown the fields", () => {
+    renderAt("/?timeframe=custom&from=2025-01-01&to=2025-01-31", <Picker viewer={admin} />);
+    expect(form()).not.toHaveAttribute("data-slide-in");
+  });
+
+  it("isn't there again with Apply, also when the fields are used at once", async () => {
+    renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);
+    await custom();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2025-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2025-01-31" } });
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(address()).toHaveTextContent("from=2025-01-01");
+    expect(form()).not.toHaveAttribute("data-slide-in");
+  });
+
+  it("isn't there without motion", async () => {
+    setMotion({ enter: "0ms" });
+    renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);
+    await custom();
+    expect(form()).not.toHaveAttribute("data-slide-in");
   });
 });
