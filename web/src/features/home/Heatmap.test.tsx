@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { setMotion } from "../../test/motion";
 import { periodOf } from "../rewind/periods";
 import { Heatmap, HeatmapSkeleton, levels, weeksFor } from "./Heatmap";
 
@@ -389,6 +390,67 @@ describe("Heatmap", () => {
     render(<Heatmap days={days} today={TODAY} />);
     expect(screen.getByText("Less")).toBeInTheDocument();
     expect(screen.getByText("More")).toBeInTheDocument();
+  });
+});
+
+// docs/design.md (Motion): the squares appear from left to right under a cover that slides off, once.
+describe("the squares' appearing", () => {
+  const cover = () => document.querySelector("[data-heat-cover]");
+  // jsdom has no AnimationEvent, so React listens for the prefixed name.
+  const ends = () => {
+    const c = cover();
+    if (c) fireEvent(c, new Event("webkitAnimationEnd", { bubbles: true }));
+  };
+  const show = () => render(<Heatmap days={days} today={TODAY} />);
+
+  it("doesn't happen without motion, or in the skeleton", () => {
+    show();
+    expect(cover()).toBeNull();
+    setMotion({ heatmap: "600ms" });
+    render(<HeatmapSkeleton />);
+    expect(cover()).toBeNull();
+  });
+
+  it("covers squares that are all there, for the eye only, and knows their columns", () => {
+    setMotion({ heatmap: "600ms" });
+    show();
+    expect(cover()).toHaveAttribute("aria-hidden", "true");
+    expect(cover()).toHaveStyle({ "--weeks": "53" });
+    expect(screen.getAllByRole("gridcell")).toHaveLength(371);
+    expect(grid().contains(cover())).toBe(false);
+  });
+
+  it("happens once: not for days read again, a new day or a new width", () => {
+    setMotion({ heatmap: "600ms" });
+    const { rerender } = show();
+    ends();
+    expect(cover()).toBeNull();
+    rerender(<Heatmap days={[...days]} today={TODAY} />);
+    rerender(<Heatmap days={days} today="2026-12-14" />);
+    const restore = width(32 + 22 * 14 - 3);
+    try {
+      fireEvent(window, new Event("resize"));
+      rerender(<Heatmap days={days} today="2026-12-15" />);
+      expect(cover()).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it("is over with the focus or a press, not with a pointer that passes", () => {
+    setMotion({ heatmap: "600ms" });
+    const { unmount } = show();
+    fireEvent.mouseEnter(screen.getAllByRole("gridcell")[3] as HTMLElement);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    expect(cover()).not.toBeNull();
+    act(() => {
+      grid().focus();
+    });
+    expect(cover()).toBeNull();
+    unmount();
+    show();
+    fireEvent.pointerDown(screen.getAllByRole("gridcell")[3] as HTMLElement);
+    expect(cover()).toBeNull();
   });
 });
 

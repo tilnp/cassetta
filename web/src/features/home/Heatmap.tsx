@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type RefObject,
 } from "react";
@@ -13,6 +14,7 @@ import type { Schemas } from "../../api/client";
 import { InfoButton } from "../../components/InfoButton";
 import { Card, Skeleton } from "../../components/ui";
 import { formatCount } from "../../format";
+import { moves } from "../../motion/timing";
 import { formatDay } from "../../timeframes";
 import { periodTitle, type Period } from "../rewind/periods";
 
@@ -257,6 +259,11 @@ export function Heatmap({
   const [hovered, setHovered] = useState<number | null>(null);
   // dismissed: Esc closed the tooltip; the next move, hover, tap or focus brings it back.
   const [dismissed, setDismissed] = useState(false);
+  // covered: the squares are appearing, from left to right (docs/design.md, Motion). All of them are there; what takes the cover off early shows a day.
+  const [covered, setCovered] = useState(() => moves("heatmap"));
+  const uncover = () => {
+    setCovered(false);
+  };
   const id = useId();
   const gridRef = useRef<HTMLDivElement>(null);
   const touch = useRef(false); // the pointer that pressed last is a finger
@@ -327,68 +334,82 @@ export function Heatmap({
                 </span>
               ))}
             </div>
-            <div
-              ref={gridRef}
-              role="grid"
-              aria-label={`Plays per day, the last ${String(weeks)} weeks`}
-              aria-activedescendant={cellId(active)}
-              tabIndex={0}
-              onKeyDown={onKeyDown}
-              onPointerDown={(e) => {
-                touch.current = e.pointerType === "touch";
-              }}
-              onClick={(e) => {
-                const i = cells.findIndex((_, i) => cellId(i) === (e.target as Element).id);
-                const day = cells[i]?.date ?? null; // null between the squares
-                if (touch.current && tapped.current !== day) tapped.current = day;
-                else open(i);
-              }}
-              onFocus={() => {
-                setFocused(true);
-                setDismissed(false);
-              }}
-              onBlur={() => {
-                tapped.current = null;
-                setFocused(false);
-              }}
-              onMouseLeave={() => {
-                setHovered(null);
-              }}
-              className="relative flex flex-col gap-[0.1875rem] rounded-sm"
-            >
-              {rows.map((row, wd) => (
-                <div role="row" key={WEEKDAYS[wd]} className="flex gap-[0.1875rem]">
-                  {row.map(([d, i]) => {
-                    const period = periods[i];
-                    return (
-                      <span
-                        key={d.date}
-                        id={cellId(i)}
-                        role="gridcell"
-                        tabIndex={-1}
-                        aria-label={`${formatDay(d.date, true)}: ${playsText(d.plays)}`}
-                        aria-selected={focused && i === active ? true : undefined}
-                        aria-describedby={period ? periodId(period) : undefined}
-                        data-level={d.level}
-                        onMouseDown={(e) => {
-                          // A click picks the day and keeps focus on the grid (one tab stop).
-                          e.preventDefault();
-                          setActive(i);
-                          setDismissed(false);
-                          gridRef.current?.focus();
-                        }}
-                        onMouseEnter={() => {
-                          setHovered(i);
-                          setDismissed(false);
-                        }}
-                        className={`block size-[0.6875rem] rounded-[0.125rem] ${LEVEL_CLASS[d.level] ?? ""} ${
-                          focused && i === active ? "outline-focus outline-2 outline-offset-1" : ""
-                        } ${period ? "cursor-pointer" : ""}`}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
+            <div className="relative">
+              <div
+                ref={gridRef}
+                role="grid"
+                aria-label={`Plays per day, the last ${String(weeks)} weeks`}
+                aria-activedescendant={cellId(active)}
+                tabIndex={0}
+                onKeyDown={onKeyDown}
+                onPointerDown={(e) => {
+                  touch.current = e.pointerType === "touch";
+                  uncover();
+                }}
+                onClick={(e) => {
+                  const i = cells.findIndex((_, i) => cellId(i) === (e.target as Element).id);
+                  const day = cells[i]?.date ?? null; // null between the squares
+                  if (touch.current && tapped.current !== day) tapped.current = day;
+                  else open(i);
+                }}
+                onFocus={() => {
+                  setFocused(true);
+                  setDismissed(false);
+                  uncover();
+                }}
+                onBlur={() => {
+                  tapped.current = null;
+                  setFocused(false);
+                }}
+                onMouseLeave={() => {
+                  setHovered(null);
+                }}
+                className="relative flex flex-col gap-[0.1875rem] rounded-sm"
+              >
+                {rows.map((row, wd) => (
+                  <div role="row" key={WEEKDAYS[wd]} className="flex gap-[0.1875rem]">
+                    {row.map(([d, i]) => {
+                      const period = periods[i];
+                      return (
+                        <span
+                          key={d.date}
+                          id={cellId(i)}
+                          role="gridcell"
+                          tabIndex={-1}
+                          aria-label={`${formatDay(d.date, true)}: ${playsText(d.plays)}`}
+                          aria-selected={focused && i === active ? true : undefined}
+                          aria-describedby={period ? periodId(period) : undefined}
+                          data-level={d.level}
+                          onMouseDown={(e) => {
+                            // A click picks the day and keeps focus on the grid (one tab stop).
+                            e.preventDefault();
+                            setActive(i);
+                            setDismissed(false);
+                            gridRef.current?.focus();
+                          }}
+                          onMouseEnter={() => {
+                            setHovered(i);
+                            setDismissed(false);
+                          }}
+                          className={`block size-[0.6875rem] rounded-[0.125rem] ${LEVEL_CLASS[d.level] ?? ""} ${
+                            focused && i === active
+                              ? "outline-focus outline-2 outline-offset-1"
+                              : ""
+                          } ${period ? "cursor-pointer" : ""}`}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+              {covered && (
+                <div
+                  aria-hidden="true"
+                  data-heat-cover
+                  style={{ "--weeks": weeks } as CSSProperties}
+                  onAnimationEnd={uncover}
+                />
+              )}
             </div>
           </div>
           {/* What the days open, as their descriptions: the names stay the date and the plays. */}
