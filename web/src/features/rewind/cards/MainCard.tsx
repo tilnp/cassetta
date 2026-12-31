@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { Schemas } from "../../../api/client";
 import { formatCount } from "../../../format";
+import { Count } from "../../../motion/Count";
 import { ListeningTime } from "../../home/StatsBlock";
 import { RewindCard } from "../Collage";
 import { fit } from "../fit";
@@ -44,13 +45,13 @@ export function MainCard({ main }: { main: Main }) {
             <ListeningTime ms={main.durationMs} figure={LARGE} sized={sized} />
           </dd>
         ) : (
-          <dd
+          <Count
+            as="dd"
             data-figure
+            value={main[key]}
             className={`order-first ${large ? LARGE : SMALL}`}
             style={sized(formatCount(main[key]))}
-          >
-            {formatCount(main[key])}
-          </dd>
+          />
         )}
         {percent !== null && (
           <dd data-change={key} className="text-[0.8125rem] font-medium">

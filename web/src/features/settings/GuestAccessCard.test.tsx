@@ -594,7 +594,7 @@ describe("GuestAccessCard", () => {
       expect(days.getByRole("option", { selected: true })).toHaveAccessibleName(
         "Sat, 22 Mar 2025: 118 plays",
       );
-      expect(top.getByText("20 days")).toBeVisible();
+      expect(example.getByRole("region", { name: "Top days" })).toHaveTextContent("20 days");
     });
 
     // ADR-0034: guests read the running week or month too, so "only what they may open" would say less than they see.
