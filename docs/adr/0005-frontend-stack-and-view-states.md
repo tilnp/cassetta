@@ -51,7 +51,7 @@ Owner decision for [#192](https://github.com/tilnp/cassetta/issues/192). A setti
 with a listener that is there only while something is unsaved.
 
 - **"Stay" has the focus,** and Esc stays too. It leaves the address, the form and the focus as they were. "Discard changes" goes on.
-- **Forms report through `useChoices`,** where a value equal to the stored one is no change. The theme editor has a draft of its own and reports to the same place. The current password alone doesn't count: password managers fill it in by themselves.
+- **Forms report through `useChoices`,** where a value equal to the stored one is no change. The theme editor has a draft of its own and reports to the same place; an imported theme is unsaved as it is. The current password alone doesn't count: password managers fill it in by themselves.
 - **What the app does itself never asks:** a redirect, or a session that has ended. Every redirect of the app replaces the address, and nothing a person does to get to another page does; a test checks the redirects.
 - **While a save runs,** leaving waits for it, at most 300 ms without a word. Then the dialog says that the changes are being saved, offers "Leave anyway", and goes on by itself once they are saved. If the save fails, it says so and asks as usual.
   If something was changed again since, it asks at once, and says that only that isn't saved: it never claims to discard a save that is running.
