@@ -45,16 +45,26 @@ export function UnsavedGuard() {
   });
 
   const asked = useAsked();
-  const blocked = blocker.state === "blocked";
+  // The router tells of an answer a moment later: until then this still is the navigation it was, but a second answer to it would throw.
+  const answered = useRef<unknown>(undefined);
+  const [answer, setAnswer] = useState<unknown>();
+  const blocked = blocker.state === "blocked" && blocker !== answer;
   const held = blocked || asked !== undefined;
+  // once says whether it is the first answer to the navigation that is held back.
+  const once = () => {
+    if (answered.current === blocker) return false;
+    answered.current = blocker;
+    setAnswer(blocker);
+    return true;
+  };
   const stay = () => {
     forgetAsked();
-    if (blocked) blocker.reset();
+    if (blocked && once()) blocker.reset();
   };
   const leave = () => {
     forgetAsked();
-    if (blocked) blocker.proceed();
-    else asked?.();
+    if (!blocked) asked?.();
+    else if (once()) blocker.proceed();
   };
 
   // The form can go, or have nothing any more, without an answer: the session has ended, or another device stored the same.
@@ -69,7 +79,7 @@ export function UnsavedGuard() {
 
   // Asked for after a navigation that still waits: that one is over.
   const last = useEffectEvent(() => {
-    if (asked && blocked && !open.current) blocker.reset();
+    if (asked && blocked && !open.current && once()) blocker.reset();
   });
   useEffect(() => {
     last();
