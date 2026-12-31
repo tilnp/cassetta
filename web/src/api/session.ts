@@ -92,8 +92,12 @@ export function useSession({ whileUnknown = false } = {}) {
 // so a page shows the same role the gate decided on. True only once the session is known to be the admin's. Request ids (ADR-0025) are shown only to the admin, who can look them up in the server log; a
 // guest, or a session not known yet, sees the generic message alone (ADR-0012 amendment 2026-12-13).
 export function useIsAdmin(): boolean {
-  const session = useQuery({ ...useSessionOptions(), enabled: false });
-  return session.data?.role === "admin";
+  return useRole() === "admin";
+}
+
+// useRole is the role itself, read the same way; undefined until the session is known.
+export function useRole(): Schemas["Session"]["role"] | undefined {
+  return useQuery({ ...useSessionOptions(), enabled: false }).data?.role;
 }
 
 // dropAnswers drops every cached answer but the session itself: after the role changes, each may differ (a guest's
