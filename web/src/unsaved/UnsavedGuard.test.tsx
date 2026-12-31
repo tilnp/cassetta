@@ -721,6 +721,20 @@ describe("askFirst", () => {
     expect(done).toHaveBeenCalledOnce();
   });
 
+  // A press that no click ends: the right button's menu, a scroll by touch, a selection let go outside the window.
+  it("puts the focus back where it was, not where it was before an earlier press", async () => {
+    done = vi.fn<() => void>();
+    renderAt("/", <Page first="changed" />);
+    screen.getByRole("link", { name: "Away" }).focus();
+    fireEvent.pointerDown(screen.getByRole("textbox", { name: "Field" }), { button: 2 });
+    screen.getByRole("textbox", { name: "Field" }).focus();
+    act(() => {
+      askFirst(done); // by Esc
+    });
+    await answer("Stay");
+    expect(screen.getByRole("textbox", { name: "Field" })).toHaveFocus();
+  });
+
   it("waits for a save, and does it once that has ended", async () => {
     await doIt("saving");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -739,20 +753,6 @@ describe("askFirst", () => {
     expect(done).not.toHaveBeenCalled();
   });
 
-  it("goes where Back leads if that was pressed with the question open", async () => {
-    const router = await doIt("changed");
-    await act(() => router.navigate("/about"));
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    await answer("Discard changes");
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/about");
-    });
-    expect(done).not.toHaveBeenCalled();
-  });
-
-  it("forgets both after Stay", async () => {
-    const router = await doIt("changed");
-    await act(() => router.navigate("/about"));
   // As a restore does it: the settings are read again, and the form's skeleton takes its place.
   it("forgets it if another form takes the place of the one it is about", async () => {
     done = vi.fn<() => void>();
@@ -781,6 +781,20 @@ describe("askFirst", () => {
     expect(router.state.location.pathname).toBe("/");
   });
 
+  it("goes where Back leads if that was pressed with the question open", async () => {
+    const router = await doIt("changed");
+    await act(() => router.navigate("/about"));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await answer("Discard changes");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/about");
+    });
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("forgets both after Stay", async () => {
+    const router = await doIt("changed");
+    await act(() => router.navigate("/about"));
     await answer("Stay");
     await act(() => Promise.resolve());
     expect(question()).toBeNull();

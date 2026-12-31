@@ -12,6 +12,7 @@ import { useFocusOnError } from "../../components/useFocusOnError";
 import type { ColorName, Colors } from "../../theme/colors";
 import { isName, MAX_NAME } from "../../theme/own";
 import { askFirst } from "../../unsaved/ask";
+import { focusLater } from "../../unsaved/focus";
 import { useUnsaved } from "../../unsaved/state";
 import { ColorChoice, ColorFields } from "./ColorControls";
 import { ThemeSample } from "./ThemeSample";
@@ -79,7 +80,13 @@ export function ThemeEditor({
   useEffect(() => {
     if (saved) onClose();
   }, [saved, onClose]);
-  // Its fields can't have the focus during a save.
+  // Its fields can't have the focus during a save. The question about leaving may be open as that ends, and gives it back then.
+  useEffect(() => {
+    if (saving) focusLater(focused.current);
+    return () => {
+      focusLater(null);
+    };
+  }, [saving]);
   useEffect(() => {
     if (failure === undefined || saving || document.activeElement !== document.body) return;
     if (focused.current instanceof HTMLElement) focused.current.focus({ preventScroll: true });

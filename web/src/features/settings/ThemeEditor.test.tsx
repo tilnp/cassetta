@@ -736,6 +736,29 @@ describe("leaving the editor while it saves", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Dusk");
   });
 
+  it.each([
+    ["at once", 0],
+    ["after the dialog has opened", 400],
+  ])("gives the focus back to the field with Stay when it fails %s", async (_, ms) => {
+    await saving();
+    const field = screen.getByLabelText("Name");
+    act(() => {
+      end(problem(503) as never);
+    });
+    await within(dialog()).findByRole("alert");
+    server.use(
+      http.put("/api/settings/themes/:id", () => new Promise<Response>((r) => (end = r)) as never),
+    );
+    await userEvent.type(field, "{Enter}");
+    field.blur(); // as a browser does with what is inert
+    fireEvent(dialog(), new Event("cancel", { cancelable: true }));
+    await act(() => new Promise((r) => setTimeout(r, ms)));
+    end(problem(503) as never);
+    await screen.findByText("Saving didn't work. Your changes aren't saved.");
+    await userEvent.click(button("Stay"));
+    expect(field).toHaveFocus();
+  });
+
   // What is changed meanwhile would go with the dialog, which closes once it is saved.
   it("lets nothing be changed meanwhile, and gives the focus back if it fails", async () => {
     server.use(

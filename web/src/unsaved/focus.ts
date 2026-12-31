@@ -1,31 +1,33 @@
 // Where the focus was before the click or the key that wants to leave a page: Stay puts it back there (ADR-0005). A click has moved it to its link by the
 // time that the question opens, or in Safari away from the field, and so has a shortcut (follow).
-let pressed: Element | null | undefined; // before the press that a click ends
+let pressed: Element | null | undefined; // before the last press
+let clicked: Element | null | undefined; // before the press that the click ends which is handled now
 let followed: Element | null | undefined; // before a shortcut's own focus and click
+let waiting: Element | null = null; // what gets the focus once a save has ended
 
 function press() {
   pressed = document.activeElement;
 }
 
-// A click by a key (Enter on a link) had no press; the last one may have been a drag, which no click ended.
+// Many presses end in no click: the right button's, a drag's, a scroll by touch. And a click by a key (Enter on a link) had no press.
 function click(e: MouseEvent) {
-  if (e.detail === 0) pressed = undefined;
+  clicked = e.detail === 0 ? undefined : pressed;
 }
 
-function clicked() {
-  pressed = undefined;
+function afterClick() {
+  clicked = undefined;
 }
 
 // watchPresses remembers it for clicks, until the function it returns is called.
 export function watchPresses(): () => void {
   window.addEventListener("pointerdown", press, true);
   window.addEventListener("click", click, true);
-  window.addEventListener("click", clicked);
+  window.addEventListener("click", afterClick);
   return () => {
     window.removeEventListener("pointerdown", press, true);
     window.removeEventListener("click", click, true);
-    window.removeEventListener("click", clicked);
-    clicked();
+    window.removeEventListener("click", afterClick);
+    afterClick();
   };
 }
 
@@ -39,14 +41,20 @@ export function fromHere(act: () => void) {
   }
 }
 
+// focusLater names what gets the focus back once a save has ended: a form that lets nothing be changed meanwhile can't keep it.
+export function focusLater(el: Element | null) {
+  waiting = el;
+}
+
 // Where the focus belongs after Stay, and after leaving: there it is as after the click or the key without a question.
 let from: { stay: Element | null; leave: Element | null } = { stay: null, leave: null };
 
 // markLeaving is called as somebody wants to leave, before the question can open. The browser's own buttons don't move the focus.
 export function markLeaving(byBrowser = false) {
   const leave = document.activeElement;
-  const before = followed !== undefined ? followed : pressed;
-  from = { stay: byBrowser || before === undefined ? leave : before, leave };
+  const before = followed !== undefined ? followed : clicked;
+  const stay = byBrowser || before === undefined ? leave : before;
+  from = { stay: stay === document.body ? (waiting ?? stay) : stay, leave };
 }
 
 export const leavingFrom = () => from;
