@@ -39,10 +39,17 @@ export function fromHere(act: () => void) {
   }
 }
 
-export function focusBefore(): Element | null {
-  if (followed !== undefined) return followed;
-  return pressed !== undefined ? pressed : document.activeElement;
+// Where the focus belongs after Stay, and after leaving: there it is as after the click or the key without a question.
+let from: { stay: Element | null; leave: Element | null } = { stay: null, leave: null };
+
+// markLeaving is called as somebody wants to leave, before the question can open. The browser's own buttons don't move the focus.
+export function markLeaving(byBrowser = false) {
+  const leave = document.activeElement;
+  const before = followed !== undefined ? followed : pressed;
+  from = { stay: byBrowser || before === undefined ? leave : before, leave };
 }
+
+export const leavingFrom = () => from;
 
 // focusAgain gives the focus to el, or to nothing if nothing had it.
 export function focusAgain(el: Element | null) {

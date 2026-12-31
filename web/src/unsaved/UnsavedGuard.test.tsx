@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
@@ -17,6 +17,7 @@ import {
 import { renderAt } from "../test/render";
 import { server } from "../test/server";
 import { press, shortcutsAre } from "../test/shortcuts";
+import { askFirst } from "./ask";
 import { useUnsaved, type Unsaved } from "./state";
 import { UnsavedGuard } from "./UnsavedGuard";
 
@@ -592,5 +593,131 @@ describe("during a save of a real form", () => {
     await waitFor(() => {
       expect(question()).toHaveAccessibleDescription("What you changed here isn't saved.");
     });
+  });
+});
+
+// What is no navigation asks through askFirst: signing out, and closing the theme editor.
+describe("askFirst", () => {
+  let show: (has: Unsaved | undefined) => void;
+  let done: ReturnType<typeof vi.fn<() => void>>;
+  function Form({ has }: { has: Unsaved }) {
+    useUnsaved(has);
+    return <input aria-label="Field" />;
+  }
+  function Page({ first }: { first: Unsaved }) {
+    const [has, setHas] = useState<Unsaved | undefined>(first);
+    show = (next) => {
+      act(() => {
+        setHas(next);
+      });
+    };
+    return (
+      <>
+        <Link to="/about">Away</Link>
+        <button
+          onClick={() => {
+            askFirst(done);
+          }}
+        >
+          Do it
+        </button>
+        {has && <Form has={has} />}
+        <UnsavedGuard />
+      </>
+    );
+  }
+  async function doIt(first: Unsaved) {
+    done = vi.fn<() => void>();
+    const { router } = renderAt("/", <Page first={first} />);
+    await userEvent.click(screen.getByRole("textbox", { name: "Field" }));
+    await userEvent.click(screen.getByRole("button", { name: "Do it" }));
+    return router;
+  }
+
+  it("does it at once when nothing is unsaved", async () => {
+    await doIt("nothing");
+    expect(done).toHaveBeenCalledOnce();
+    expect(question()).toBeNull();
+  });
+
+  it("does nothing after Stay, with the focus back in the field", async () => {
+    await doIt("changed");
+    expect(done).not.toHaveBeenCalled();
+    await answer("Stay");
+    expect(done).not.toHaveBeenCalled();
+    expect(question()).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Field" })).toHaveFocus();
+    show("nothing");
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("does it once after Discard", async () => {
+    await doIt("changed");
+    await answer("Discard changes");
+    expect(done).toHaveBeenCalledOnce();
+    expect(question()).toBeNull();
+    expect(screen.getByRole("button", { name: "Do it" })).toHaveFocus();
+    show("nothing");
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a save, and does it once that has ended", async () => {
+    await doIt("saving");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(done).not.toHaveBeenCalled();
+    show("nothing");
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("forgets it if the form goes", async () => {
+    await doIt("changed");
+    show(undefined);
+    expect(question()).toBeNull();
+    show("changed");
+    expect(question()).toBeNull();
+    show("nothing");
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("goes where Back leads if that was pressed with the question open", async () => {
+    const router = await doIt("changed");
+    await act(() => router.navigate("/about"));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await answer("Discard changes");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/about");
+    });
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("forgets both after Stay", async () => {
+    const router = await doIt("changed");
+    await act(() => router.navigate("/about"));
+    await answer("Stay");
+    await act(() => Promise.resolve());
+    expect(question()).toBeNull();
+    expect(router.state.location.pathname).toBe("/");
+    expect(done).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Field" })).toHaveFocus();
+  });
+
+  it("does only the last of two things while a save runs", async () => {
+    let router = await doIt("saving");
+    await userEvent.click(screen.getByRole("link", { name: "Away" }));
+    show("nothing");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/about");
+    });
+    expect(done).not.toHaveBeenCalled();
+    cleanup();
+
+    done = vi.fn<() => void>();
+    ({ router } = renderAt("/", <Page first="saving" />));
+    await userEvent.click(screen.getByRole("link", { name: "Away" }));
+    await userEvent.click(screen.getByRole("button", { name: "Do it" }));
+    show("nothing");
+    await act(() => Promise.resolve());
+    expect(done).toHaveBeenCalledOnce();
+    expect(router.state.location.pathname).toBe("/");
   });
 });

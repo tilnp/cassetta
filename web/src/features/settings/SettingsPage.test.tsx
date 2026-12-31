@@ -315,6 +315,59 @@ describe("SettingsPage for the admin", () => {
     for (const name of adminRegions) expect(screen.queryByRole("region", { name })).toBeNull();
   });
 
+  describe("with a new password typed but not saved (ADR-0005)", () => {
+    const signOut = () => screen.getByRole("button", { name: "Sign out" });
+    const answer = async (name: string) => {
+      const question = screen.getByRole("dialog", { name: "Discard unsaved changes?" });
+      await userEvent.click(within(question).getByRole("button", { name }));
+    };
+    async function open(status = 204) {
+      const deleted: string[] = [];
+      server.use(
+        http.delete("/api/session", () => {
+          deleted.push("session");
+          if (status !== 204) return problem(status);
+          useSession("guest");
+          return new HttpResponse(null, { status });
+        }),
+      );
+      renderWithAddress("/settings/account");
+      await userEvent.type(await screen.findByLabelText("New password"), "half a pass");
+      return deleted;
+    }
+
+    it("asks before it signs out; Stay sends nothing", async () => {
+      const deleted = await open();
+      await userEvent.click(signOut());
+      expect(screen.getByRole("button", { name: "Stay" })).toHaveFocus();
+      expect(deleted).toEqual([]);
+      await answer("Stay");
+      expect(screen.getByLabelText("New password")).toHaveValue("half a pass");
+      expect(screen.getByLabelText("New password")).toHaveFocus();
+      expect(address().textContent).toBe("/settings/account");
+      expect(deleted).toEqual([]);
+    });
+
+    it("signs out with Discard, and doesn't ask again on the way", async () => {
+      const deleted = await open();
+      await userEvent.click(signOut());
+      await answer("Discard changes");
+      expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(deleted).toEqual(["session"]);
+      expect(address().textContent).toBe(signInTo("/settings/account"));
+    });
+
+    it("keeps what was typed when signing out fails", async () => {
+      await open(500);
+      await userEvent.click(signOut());
+      await answer("Discard changes");
+      const account = screen.getByRole("region", { name: "Account" });
+      expect(await within(account).findByRole("alert")).toHaveTextContent("Couldn't sign out");
+      expect(screen.getByLabelText("New password")).toHaveValue("half a pass");
+    });
+  });
+
   it("says when signing out failed, and stays signed in (review finding 3)", async () => {
     server.use(http.delete("/api/session", () => problem(500)));
     renderAt("/settings/account");
