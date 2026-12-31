@@ -25,7 +25,7 @@ import { readAgain } from "../../theme/page";
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them, in
 // this order (owner, 2026-12-15, review 7).
 const pages = [
-  ["appearance", "Appearance", ["Appearance"]],
+  ["appearance", "Appearance", ["Appearance", "Keyboard shortcuts"]],
   ["account", "Account", ["ListenBrainz account", "Change the password", "Account"]],
   ["sync", "Sync", ["Sync with ListenBrainz"]],
   ["schedule", "Schedule", ["Sync schedule"]],
@@ -47,7 +47,9 @@ async function typePassword(password = "correct horse battery staple") {
 }
 
 const allRegions = pages.flatMap(([, , regions]) => regions);
-const adminRegions = allRegions.filter((name) => name !== "Appearance");
+const adminRegions = allRegions.filter(
+  (name) => name !== "Appearance" && name !== "Keyboard shortcuts",
+);
 
 function Where() {
   const { pathname, search, hash } = useLocation();

@@ -19,6 +19,7 @@ import { PasswordCard } from "./PasswordCard";
 import { RewindCardsCard } from "./RewindCardsCard";
 import { ScheduleCard } from "./ScheduleForm";
 import { SectionIndex, type Section } from "./SectionIndex";
+import { ShortcutsCard } from "./ShortcutsCard";
 import { SyncCard } from "./SyncCard";
 import { TimezoneCard } from "./TimezoneCard";
 
@@ -84,10 +85,20 @@ function WithSettings({ render }: { render: (settings?: Settings) => ReactNode }
   );
 }
 
+// AppearanceTab is every viewer's.
+function AppearanceTab() {
+  return (
+    <>
+      <AppearanceCard />
+      <ShortcutsCard />
+    </>
+  );
+}
+
 // PAGES are the admin's pages' contents. Account's password and sign-out don't need the settings, so they stay usable when
 // those fail.
 const PAGES: Record<string, () => ReactNode> = {
-  appearance: () => <AppearanceCard />,
+  appearance: () => <AppearanceTab />,
   timezone: () => <WithSettings render={(s) => <TimezoneCard settings={s} />} />,
   "guest-access": () => <WithSettings render={(s) => <GuestAccessCard settings={s} />} />,
   rewind: () => <WithSettings render={(s) => <RewindCardsCard settings={s} />} />,
@@ -128,7 +139,7 @@ function SignInTab({ login, onSubmit }: SignIn) {
 
 // GUEST_PAGES are a guest's tabs' contents: nothing of the admin's, and no request for the admin's settings.
 const GUEST_PAGES: Record<string, (signIn: SignIn) => ReactNode> = {
-  appearance: () => <AppearanceCard />,
+  appearance: () => <AppearanceTab />,
   "sign-in": (signIn) => <SignInTab {...signIn} />,
 };
 
