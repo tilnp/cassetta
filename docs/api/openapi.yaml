@@ -706,6 +706,59 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/keyboard-shortcuts:
+    get:
+      operationId: getKeyboardShortcuts
+      tags: [settings]
+      summary: Whether the admin's keyboard shortcuts are on
+      description: |
+        Whether the web app's keyboard shortcuts work for the admin, on every device (ADR-0036). A guest's choice is only in their browser, and no operation tells
+        a guest anything about the admin's.
+      responses:
+        "200":
+          description: The setting.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyboardShortcuts"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    put:
+      operationId: setKeyboardShortcuts
+      tags: [settings]
+      summary: Switch the admin's keyboard shortcuts on or off
+      description: For the admin only, on every device (ADR-0036). Guests aren't affected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KeyboardShortcuts"
+      responses:
+        "200":
+          description: The setting stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyboardShortcuts"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/backup:
     get:
       operationId: getBackup
@@ -1728,6 +1781,14 @@ components:
         theme:
           type: string
           description: "`automatic`, or the id of a built-in or an own theme."
+    KeyboardShortcuts:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the admin's keyboard shortcuts work (ADR-0036).
     SyncSchedule:
       type: object
       additionalProperties: false
