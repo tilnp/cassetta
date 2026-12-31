@@ -1,6 +1,7 @@
 import { genericFailure } from "../../api/messages";
 import { useIsAdmin, useLogout } from "../../api/session";
 import { Button, Card } from "../../components/ui";
+import { askFirst } from "../../unsaved/ask";
 
 // A failed sign-out must say so: the admin may walk away from a shared computer believing it worked (review finding 3).
 function signOutFailure(error: unknown, admin: boolean): string {
@@ -9,7 +10,7 @@ function signOutFailure(error: unknown, admin: boolean): string {
 }
 
 // AccountCard is where the admin signs out (docs/design.md: signing in and out lives only in Settings). Signing out
-// leaves the viewer on this page, now the guest's.
+// leaves the viewer on this page, now the guest's. A new password that was typed but not saved is asked about first (ADR-0005).
 export function AccountCard() {
   const logout = useLogout();
   const admin = useIsAdmin();
@@ -20,7 +21,9 @@ export function AccountCard() {
         <Button
           disabled={logout.isPending}
           onClick={() => {
-            logout.mutate();
+            askFirst(() => {
+              logout.mutate();
+            });
           }}
         >
           Sign out

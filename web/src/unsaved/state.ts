@@ -17,6 +17,10 @@ function tell(next: typeof form) {
 
 export const unsavedNow = () => form?.has;
 
+// isUnsaved says whether leaving now would lose something, or doesn't know yet that it won't.
+export const isUnsaved = (has: Unsaved | undefined): has is Exclude<Unsaved, "nothing"> =>
+  has !== undefined && has !== "nothing";
+
 // onUnsaved calls heard after each change, until the function it returns is called.
 export function onUnsaved(heard: () => void): () => void {
   listeners.add(heard);
