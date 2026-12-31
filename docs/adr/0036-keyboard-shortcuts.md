@@ -32,6 +32,7 @@ shortcut. On a layout without Latin letters the letters don't work.
 - in a text or date field, a select or editable text
 - with Ctrl, Alt or Meta held, or during text composition
 - while a dialog or the period picker is open
+- while a file is being uploaded: leaving the page would cancel an upload that may have run for minutes
 - when something on the page has used the key already
 - again while a key is held down
 

@@ -241,7 +241,7 @@ Press <kbd>?</kbd> on any page for a list of the shortcuts you have there. The b
 The list, and the keys, have only what you can use. A guest who can't open Rewind has no shortcut for it.
 
 - **The time frames** go from Day to All. The keys skip Custom, because it needs dates.
-- **While you type,** while a dialog is open, or with Ctrl, Alt or Cmd held, no shortcut works. A chart, the heatmap or a group of choices keeps the arrow keys while it has the focus.
+- **While you type,** while a dialog is open or a file is uploading, or with Ctrl, Alt or Cmd held, no shortcut works. A chart, the heatmap or a group of choices keeps the arrow keys while it has the focus.
 - **Letters go by what you type,** not by the key's place, so they work on every layout with Latin letters.
 - **On a phone or tablet** they work with a connected keyboard.
 
