@@ -19,6 +19,20 @@ export function UnsavedGuard() {
 
   useEffect(watchPresses, []);
 
+  // Closing or reloading the tab, or a link to another site: the browser asks, with its own words. It gets the listener only while there is something to
+  // ask about, because a page with one can load slower on Back.
+  const holds = something(has);
+  useEffect(() => {
+    if (!holds) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+    };
+  }, [holds]);
+
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
     if (!something(unsavedNow()) || historyAction === NavigationType.Replace) return false;
     if (currentLocation.pathname === nextLocation.pathname) return false;
@@ -39,7 +53,7 @@ export function UnsavedGuard() {
     else if (has === "nothing") blocker.proceed();
   }, [blocker, has]);
 
-  const asks = blocker.state === "blocked" && something(has);
+  const asks = blocker.state === "blocked" && holds;
   useEffect(() => {
     open.current = asks;
   }, [asks]);

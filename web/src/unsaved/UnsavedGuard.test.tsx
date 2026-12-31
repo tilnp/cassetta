@@ -185,6 +185,47 @@ it("goes back to nothing when nothing had the focus", async () => {
   expect(document.body).toHaveFocus();
 });
 
+// closing says whether the browser would ask before it closes or loads the page again.
+const closing = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+describe("closing the tab", () => {
+  it("asks only while something is unsaved", async () => {
+    await open();
+    expect(closing()).toBe(false);
+    await userEvent.click(covers());
+    expect(closing()).toBe(true);
+    await userEvent.click(covers());
+    expect(closing()).toBe(false);
+  });
+
+  it("asks no more once the page is left, or the changes are saved", async () => {
+    const page = await open();
+    await userEvent.click(covers());
+    await userEvent.click(link("About", "Main"));
+    expect(closing()).toBe(true);
+    await answer("Discard changes");
+    expect(closing()).toBe(false);
+
+    await page.go("/settings/cover-art");
+    await userEvent.click(covers());
+    server.use(http.put("/api/settings/cover-art", () => HttpResponse.json({ enabled: false })));
+    await userEvent.click(screen.getByRole("button", { name: "Save cover art" }));
+    await screen.findByText("Cover art saved.");
+    expect(closing()).toBe(false);
+  });
+
+  // A listener alone can keep a browser from storing the page for Back.
+  it("listens only while something is unsaved", async () => {
+    const listens = vi.spyOn(window, "addEventListener");
+    const of = () => listens.mock.calls.filter(([type]) => type === "beforeunload").length;
+    await open();
+    expect(of()).toBe(0);
+    await userEvent.click(covers());
+    expect(of()).toBe(1);
+    listens.mockRestore();
+  });
+});
+
 describe("what the app does itself never asks", () => {
   const ended = async (page: Opened) => {
     act(() => {
@@ -275,6 +316,18 @@ describe("while the question is open", () => {
     });
     expect(question()).toBeNull();
   });
+
+  it.each(["changed", "saving", "changed-since"] as const)(
+    "closing the tab asks: %s",
+    async (has) => {
+      renderAt("/", <Page />);
+      show(has);
+      await act(() => Promise.resolve());
+      expect(closing()).toBe(true);
+      show(undefined);
+      expect(closing()).toBe(false);
+    },
+  );
 
   it("forgets the question if the form goes, also when it comes back", async () => {
     const address = await asked();

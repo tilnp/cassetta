@@ -17,8 +17,9 @@ it("reads the page's code", () => {
 });
 
 // The router knows one blocker at a time, and a second question about the same change would be one too many.
-it("has one place that holds a navigation back", () => {
+it("has one place that holds a navigation back, or the tab", () => {
   expect(having(/useBlocker\(/)).toEqual(["./UnsavedGuard.tsx"]);
+  expect(having(/beforeunload/)).toEqual(["./UnsavedGuard.tsx"]);
 });
 
 // The guard takes what replaces the address for the app's own doing, and doesn't ask. A redirect that added an entry would ask, or hang behind the question.
