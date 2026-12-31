@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 
@@ -35,5 +36,18 @@ describe("AppShell", () => {
     expect(skip).toHaveAttribute("href", "#main");
     expect(screen.getByRole("main")).toHaveAttribute("id", "main");
     expect(document.body.querySelector("a")).toBe(skip);
+  });
+
+  // The browser's own jump would add an entry to the history that the router doesn't know, so Back to it couldn't be held (ADR-0005).
+  it("moves the focus to the content without an entry in the history", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderShell(<AppShell nav={null} />);
+    const before = [window.location.href, window.history.length];
+    await userEvent.click(screen.getByRole("link", { name: "Skip to content" }));
+    const main = screen.getByRole("main");
+    expect(main).toHaveFocus();
+    expect(scrolled.mock.contexts).toEqual([main]);
+    expect([window.location.href, window.history.length]).toEqual(before);
+    scrolled.mockRestore();
   });
 });
