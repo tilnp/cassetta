@@ -223,6 +223,9 @@ and Account (sign out); the navigation holds Home, Rewind (if the viewer may ope
 the state all of it shares while the page is open (`page.ts`, which also follows the browser's other tabs). `boot.ts` is a script of its own, built as a classic one by the plugin `themeBoot` in
 `web/vite.config.ts` and put into the page's head: it sets the colours before the first paint. The admin's themes come from `src/api/themes.ts`, in a query of their own that the layout starts; a
 change writes custom properties and asks for no statistic again. On the server the rules are in `internal/domain/theme`, the setting in `internal/services/settings`.
+**Keyboard shortcuts** (ADR-0036) are in `src/shortcuts/`: the registry with every key (`registry.ts`), when a key counts (`rules.ts`), what each does on the page as it is (`actions.ts`), a guest's choice (`here.ts`), and
+`Shortcuts.tsx`, the layout's only key listener, with the list. A component gives a shortcut its action with `useShortcut`, for as long as it is on the page. The admin's switch comes from `src/api/shortcuts.ts`. The listener's
+status line has `data-shortcuts` (`on`, `off`, `unknown`), which the browser tests wait for before they press a key.
 **The release notes** on the About page (`src/features/about/`) are the running version's section of `CHANGELOG.md`. `changelog.ts` reads it when Vite builds the page (the plugin `aboutNotes`, given the version in `CASSETTA_BUILD_VERSION`, which
 only the Dockerfile sets) into headings, paragraphs, lists, code and links, and refuses markup it doesn't know; the page's head carries them as JSON in `cassetta-release-notes`, and `NewIn.tsx` draws them. A bundle built for another version than the server's shows none.
 `SetupGate` sends everybody to `/setup` while no password is set (`passwordNeeded` of `GET /api/setup`), where `FirstPasswordPage` takes the code and the password. After that, until the setup is
@@ -231,7 +234,7 @@ out lives only in Settings, so it stays reachable) and `/about`; signing in whil
 `next` says. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
 so the projects run in order: `first-run` (the code from the server's log, the password, setup), `import` (an export of the fake ListenBrainz's listens,
-built by `e2e/tests/zip.ts`), `guest-access`, `rewind-cards`, `password`, `admin-theme`, `covers`, then the rest, and last `backup`, as a teardown, so that CI can run the rest in shards (ADR-0023). They run
+built by `e2e/tests/zip.ts`), `guest-access`, `rewind-cards`, `password`, `admin-theme`, `admin-shortcuts`, `covers`, then the rest, and last `backup`, as a teardown, so that CI can run the rest in shards (ADR-0023). They run
 in Chromium (`make e2e`) and, before a PR, in Firefox and WebKit (`make e2e-browsers`; `e2e/browser.ts`). `e2e/tests/skeleton.spec.ts` holds a page's
 API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
 requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import (Settings › Data) uploads with
