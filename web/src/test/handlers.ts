@@ -384,3 +384,21 @@ export function useStoredThemes(start: Partial<Schemas["Themes"]> = {}) {
   );
   return { stored, requests };
 }
+
+// useStoredShortcuts is a server that keeps whether the admin's keyboard shortcuts are on; requests lists what it was asked.
+export function useStoredShortcuts(enabled = true) {
+  const stored: Schemas["KeyboardShortcuts"] = { enabled };
+  const requests: string[] = [];
+  server.use(
+    http.get("/api/settings/keyboard-shortcuts", ({ request }) => {
+      requests.push(request.method);
+      return HttpResponse.json(stored);
+    }),
+    http.put("/api/settings/keyboard-shortcuts", async ({ request }) => {
+      requests.push(request.method);
+      stored.enabled = ((await request.json()) as Schemas["KeyboardShortcuts"]).enabled;
+      return HttpResponse.json(stored);
+    }),
+  );
+  return { stored, requests };
+}
