@@ -20,8 +20,8 @@ describe("the registry of keyboard shortcuts", () => {
       "overview.next": "arrowright",
       "rewind.previous": "arrowleft",
       "rewind.next": "arrowright",
-      "rewind.longer": "Shift+arrowup",
-      "rewind.shorter": "Shift+arrowdown",
+      "rewind.shorter": "Shift+arrowleft",
+      "rewind.longer": "Shift+arrowright",
       "settings.previous": "Shift+arrowup",
       "settings.next": "Shift+arrowdown",
     });

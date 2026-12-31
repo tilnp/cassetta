@@ -214,14 +214,15 @@ describe("the header of Rewind", () => {
       expect(at()).toBe("/rewind/2025");
     });
 
-    it("leaves up and down without Shift to the page's scrolling", () => {
+    it("leaves up and down to the page's scrolling, with Shift too", () => {
       show("2025-03");
-      for (const id of ["rewind.longer", "rewind.shorter"] as const)
-        expect(press(id, { shiftKey: false })).toBe(true);
+      for (const key of ["ArrowUp", "ArrowDown"])
+        for (const shiftKey of [false, true])
+          expect(fireEvent.keyDown(document.body, { key, shiftKey })).toBe(true);
       expect(at()).toBe("/rewind/2025-03");
     });
 
-    it("leaves Shift with up and down alone while text is selected, which it extends", () => {
+    it("leaves Shift with an arrow alone while text is selected, which it extends", () => {
       show("2025-03");
       getSelection()?.selectAllChildren(screen.getByRole("heading", { level: 1 }));
       expect(press("rewind.longer")).toBe(true);
