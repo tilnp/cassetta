@@ -1,7 +1,8 @@
 # 0005. Frontend stack and view-state model
 
-- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-own-bar-charts)) and 2026-12-30
-  (see [Amendment](#amendment-2026-12-30-themes))
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-own-bar-charts)), 2026-12-30
+  (see [Amendment](#amendment-2026-12-30-themes)) and 2026-12-31 (see
+  [Amendment](#amendment-2026-12-31-unsaved-changes-and-the-router))
 - **Date:** 2026-12-04
 
 ## Context
@@ -41,3 +42,25 @@ is a new decision.
 
 Themes swap the token variables, as decided above; ADR-0035 says which themes there are and how. Colours are written down only in the stylesheet's tokens and in `web/src/theme/`; a test
 refuses them anywhere else. Every theme meets the contrast pairs of `docs/design.md`.
+
+## Amendment (2026-12-31): unsaved changes, and the router
+
+Owner decision for [#192](https://github.com/tilnp/cassetta/issues/192). A settings form with unsaved changes was lost without a word when its page was left.
+
+**One guard asks first** (`web/src/unsaved/`): for links, keyboard shortcuts, Back and Forward, signing out by hand, and closing the theme editor. Closing or reloading the tab asks with the browser's own dialog (`beforeunload`),
+with a listener that is there only while something is unsaved.
+
+- **"Stay" has the focus,** and Esc stays too. It leaves the address, the form and the focus as they were. "Discard changes" goes on.
+- **Forms report through `useChoices`,** where a value equal to the stored one is no change. The theme editor has a draft of its own and reports to the same place. The current password alone doesn't count: password managers fill it in by themselves.
+- **What the app does itself never asks:** a redirect, or a session that has ended. Every redirect of the app replaces the address, and nothing a person does to get to another page does; a test checks the redirects.
+- **While a save runs,** leaving waits for it, at most 300 ms without a word. Then the dialog says that the changes are being saved, offers "Leave anyway", and goes on by itself once they are saved. If the save fails, it says so and asks as usual.
+  If something was changed again since, it asks at once, and says that only that isn't saved: it never claims to discard a save that is running.
+- **One form per page.** No page has two that can have unsaved changes. One that gets a second needs a rule first: all of them count, and unsaved changes in one come before a save that runs in the other.
+- **Not covered:** the setup page, a file chosen for an import or a restore, and uploads, which have rules of their own (ADR-0036).
+
+**The router is React Router's data router** (`createBrowserRouter`), because only that one can hold a navigation back (`useBlocker`). It has one route, with the app's routes in it as before; loaders and actions stay unused, since TanStack
+Query has the server state.
+
+- It costs about 18 kB of compressed JavaScript, 12 % more.
+- It catches a page that crashes. Our own page shows then, with no details of the error; before, the screen went blank.
+- Back can only be undone after the browser has changed the address, so that changes for a moment. Entries that the router didn't make can't be held back. So nothing in the app adds one: the skip link only moves the focus.
