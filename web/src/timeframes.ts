@@ -20,6 +20,11 @@ export function overviewKinds(viewer: Viewer): (readonly [TimeframeKind, string,
   return OVERVIEW_KINDS.filter(([k]) => viewer.timeframes.includes(k));
 }
 
+// fixedKinds are those without dates to enter: all but the custom range.
+export function fixedKinds(viewer: Viewer): ReturnType<typeof overviewKinds> {
+  return overviewKinds(viewer).filter(([k]) => k !== "custom");
+}
+
 // A timeframe of the overview as the address and the API name it (ADR-0014): a rolling window or all time, or a
 // custom range of days (both included).
 export type Timeframe =
