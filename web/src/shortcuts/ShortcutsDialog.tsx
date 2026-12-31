@@ -28,7 +28,12 @@ function Key({ name }: { name: string }) {
         printed
       ) : (
         <>
-          <span aria-hidden="true">{printed}</span>
+          <span
+            aria-hidden="true"
+            className={name.startsWith("Arrow") ? "text-base leading-none" : ""}
+          >
+            {printed}
+          </span>
           <span className="sr-only">{spoken}</span>
         </>
       )}
@@ -45,7 +50,7 @@ function Group({ title, rows }: { title: string; rows: readonly Row[] }) {
       <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       <dl className="divide-border divide-y text-sm">
         {rows.map(({ key, shift, text }) => (
-          <div key={text} className="flex items-center justify-between gap-4 py-1.5">
+          <div key={text} className="flex items-center justify-between gap-4 py-1">
             <dt>{text}</dt>
             <dd className="flex shrink-0 items-center gap-1">
               {[...(shift ? ["Shift"] : []), key].map((name, i) => (
