@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { NavigationType, useBlocker } from "react-router";
 
 import { Button } from "../components/ui";
@@ -6,7 +6,11 @@ import { FormDialog } from "../components/Dialog";
 import { focusAgain, focusBefore, watchPresses } from "./focus";
 import { unsavedNow, useUnsavedNow, type Unsaved } from "./state";
 
-const something = (has: Unsaved | undefined) => has !== undefined && has !== "nothing";
+// A save that ends sooner shows nothing (owner, 2026-12-31).
+const WAIT_MS = 300;
+
+const something = (has: Unsaved | undefined): has is Exclude<Unsaved, "nothing"> =>
+  has !== undefined && has !== "nothing";
 
 // UnsavedGuard asks before somebody leaves a page with a form that has unsaved changes (ADR-0005): once in the layout, for links, shortcuts, Back and
 // Forward alike. What replaces the address is the app's own doing, such as the way to the sign-in once a session has ended, and never asks.
@@ -53,7 +57,10 @@ export function UnsavedGuard() {
     else if (has === "nothing") blocker.proceed();
   }, [blocker, has]);
 
-  const asks = blocker.state === "blocked" && holds;
+  const held = blocker.state === "blocked";
+  const failed = useFailed(held, has);
+  const late = useLate(held && has === "saving");
+  const asks = held && something(has) && (has !== "saving" || late);
   useEffect(() => {
     open.current = asks;
   }, [asks]);
@@ -64,6 +71,7 @@ export function UnsavedGuard() {
   if (!asks) return null;
   return (
     <Question
+      about={failed ? "failed" : has}
       returnFocus={returnFocus}
       onStay={() => {
         target.current = stayed.current;
@@ -77,36 +85,79 @@ export function UnsavedGuard() {
   );
 }
 
+// useFailed says whether the save that somebody waits for has failed: everything it had sent is unsaved again.
+function useFailed(held: boolean, has: Unsaved | undefined): boolean {
+  const [last, setLast] = useState({ held, has, failed: false });
+  if (last.held === held && last.has === has) return last.failed;
+  const failed = held && has === "changed" && last.has === "saving";
+  setLast({ held, has, failed }); // renders again at once
+  return failed;
+}
+
+// useLate says whether waits has been true for longer than nobody needs to know about.
+function useLate(waits: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => {
+      setLate(true);
+    }, WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [waits]);
+  return late;
+}
+
+const DISCARD = { title: "Discard unsaved changes?", leave: "Discard changes" };
+const QUESTIONS = {
+  changed: { ...DISCARD, text: "What you changed here isn't saved." },
+  "changed-since": {
+    ...DISCARD,
+    text: "Your save is on its way. What you changed since then isn't saved.",
+  },
+  failed: { ...DISCARD, text: "Saving didn't work. Your changes aren't saved." },
+  saving: {
+    title: "Leave before it is saved?",
+    leave: "Leave anyway",
+    text: "Your changes are still being saved. If you leave now, you won't see whether that worked.",
+  },
+};
+
 function Question({
+  about,
   returnFocus,
   onStay,
   onLeave,
 }: {
+  about: keyof typeof QUESTIONS;
   returnFocus: () => void;
   onStay: () => void;
   onLeave: () => void;
 }) {
-  const text = useId();
+  const { title, leave, text } = QUESTIONS[about];
+  const id = useId();
   const stay = useRef<HTMLButtonElement>(null);
   return (
     <FormDialog
-      title="Discard unsaved changes?"
-      describedBy={text}
+      title={title}
+      describedBy={id}
       firstFocus={stay}
       onClose={onStay}
       keep={false}
       returnFocus={returnFocus}
     >
       <div className="flex flex-col gap-4">
-        <p id={text} className="text-sm">
-          What you changed here isn't saved.
+        <p id={id} aria-live="polite" className="text-sm">
+          {text}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button ref={stay} onClick={onStay}>
             Stay
           </Button>
           <Button variant="danger" onClick={onLeave}>
-            Discard changes
+            {leave}
           </Button>
         </div>
       </div>
