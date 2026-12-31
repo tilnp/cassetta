@@ -14,6 +14,7 @@ import {
 import { sessionKey } from "../../api/session";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { unsavedNow } from "../../unsaved/state";
 
 const CURRENT = "the admin's password";
 const NEXT = "another password, longer";
@@ -75,6 +76,72 @@ describe("changing the password", () => {
     expect(sent).toEqual([{ csrf: "1", body: { currentPassword: CURRENT, newPassword: NEXT } }]);
     for (const input of fields()) expect(input).toHaveValue("");
     await userEvent.type(field("Current password"), "x"); // the next change begins
+    expect(screen.queryByText(DONE)).toBeNull();
+  });
+
+  // A password manager fills in the current one by itself: leaving must not ask then (ADR-0005).
+  it("has something unsaved only with a new password or its repetition", async () => {
+    renderAt("/settings/account");
+    await card();
+    expect(unsavedNow()).toBe("nothing");
+    await userEvent.type(field("Current password"), CURRENT);
+    expect(unsavedNow()).toBe("nothing");
+    for (const name of ["New password", "Repeat the password"]) {
+      await userEvent.type(field(name), "x");
+      expect(unsavedNow()).toBe("changed");
+      await userEvent.clear(field(name));
+      expect(unsavedNow()).toBe("nothing");
+    }
+  });
+
+  it("has nothing unsaved once it is changed, but does when it is refused", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      answer = r;
+    });
+    answers(refused("/currentPassword", "wrongPassword"), changed);
+    renderAt("/settings/account");
+    await fill();
+    await waitFor(() => {
+      expect(field("Current password")).toBeInvalid();
+    });
+    expect(unsavedNow()).toBe("changed");
+    server.use(
+      http.put("/api/settings/password", async () => {
+        await held;
+        return changed();
+      }),
+    );
+    await submit();
+    await waitFor(() => {
+      expect(unsavedNow()).toBe("saving");
+    });
+    answer();
+    await within(await card()).findByText(DONE);
+    expect(unsavedNow()).toBe("nothing");
+  });
+
+  it("keeps what was typed into it while it was being changed", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      answer = r;
+    });
+    server.use(
+      http.put("/api/settings/password", async () => {
+        await held;
+        return changed();
+      }),
+    );
+    renderAt("/settings/account");
+    await fill();
+    await userEvent.type(field("New password"), "!");
+    expect(unsavedNow()).toBe("changed-since");
+    answer();
+    await waitFor(() => {
+      expect(unsavedNow()).toBe("changed");
+    });
+    expect(field("New password")).toHaveValue(`${NEXT}!`);
+    expect(field("Repeat the password")).toHaveValue("");
     expect(screen.queryByText(DONE)).toBeNull();
   });
 

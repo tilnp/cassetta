@@ -10,6 +10,7 @@ import { Button, Card } from "../../components/ui";
 import { useFocusOnError } from "../../components/useFocusOnError";
 import { NewPasswordFields } from "../auth/NewPasswordFields";
 import { AddressWarning } from "../setup/AddressWarning";
+import { useChoices } from "./useChoices";
 
 // unanswered: Cassetta's answer got lost, on the way here or behind a reverse proxy, whose own error isn't a problem of ours (ADR-0025).
 const unanswered = (error: unknown) =>
@@ -35,6 +36,8 @@ function failureText(error: unknown, admin: boolean): string {
   return genericFailure(error, admin);
 }
 
+const EMPTY = { password: "", repeat: "" };
+
 // PasswordCard is where the admin changes the password (ADR-0015). A wrong current one is a 400 at its field, so the page stays. It needs no
 // settings, so it works when they fail.
 export function PasswordCard() {
@@ -42,8 +45,9 @@ export function PasswordCard() {
   const admin = useIsAdmin();
   const setup = useSetupStatus().data;
   const [current, setCurrent] = useState("");
-  const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
+  // The new one is unsaved until it is changed. The current one isn't: a password manager fills it in by itself.
+  const { values, choose, saving } = useChoices(EMPTY, change.isPending);
+  const { password, repeat } = values;
   const [differs, setDiffers] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -62,13 +66,13 @@ export function PasswordCard() {
     change.reset();
     setDiffers(password !== repeat);
     if (password !== repeat) return;
+    const saved = saving();
     change.mutate(
       { currentPassword: current, newPassword: password },
       {
         onSuccess: () => {
           setCurrent("");
-          setPassword("");
-          setRepeat("");
+          saved();
         },
       },
     );
@@ -97,8 +101,12 @@ export function PasswordCard() {
           repeat={repeat}
           rule={refused}
           differs={differs}
-          onPassword={setPassword}
-          onRepeat={setRepeat}
+          onPassword={(password) => {
+            choose({ password });
+          }}
+          onRepeat={(repeat) => {
+            choose({ repeat });
+          }}
         />
         <p className="text-muted text-sm">
           It signs out every other device. Forgotten it? Run{" "}
