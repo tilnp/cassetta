@@ -227,6 +227,9 @@ change writes custom properties and asks for no statistic again. On the server t
 **Keyboard shortcuts** (ADR-0036) are in `src/shortcuts/`: the registry with every key (`registry.ts`), when a key counts (`rules.ts`), what each does on the page as it is (`actions.ts`), a guest's choice (`here.ts`), and
 `Shortcuts.tsx`, the layout's only key listener, with the list. A component gives a shortcut its action with `useShortcut`, for as long as it is on the page. The admin's switch comes from `src/api/shortcuts.ts`. The listener's
 status line has `data-shortcuts` (`on`, `off`, `unknown`), which the browser tests wait for before they press a key.
+**Unsaved changes** (ADR-0005) are in `src/unsaved/`: what the form on the page has that isn't stored (`state.ts`, told by `useChoices` in `src/features/settings/`, and by the theme editor itself), and `UnsavedGuard.tsx` in the layout,
+with the app's only `useBlocker` and `beforeunload` and the question. What is no navigation, such as signing out, goes through `askFirst` (`ask.ts`). `focus.ts` remembers where the focus was before the click or the key. A redirect of the app
+replaces the address and never asks; `only.test.ts` checks that each does.
 **The release notes** on the About page (`src/features/about/`) are the running version's section of `CHANGELOG.md`. `changelog.ts` reads it when Vite builds the page (the plugin `aboutNotes`, given the version in `CASSETTA_BUILD_VERSION`, which
 only the Dockerfile sets) into headings, paragraphs, lists, code and links, and refuses markup it doesn't know; the page's head carries them as JSON in `cassetta-release-notes`, and `NewIn.tsx` draws them. A bundle built for another version than the server's shows none.
 `SetupGate` sends everybody to `/setup` while no password is set (`passwordNeeded` of `GET /api/setup`), where `FirstPasswordPage` takes the code and the password. After that, until the setup is

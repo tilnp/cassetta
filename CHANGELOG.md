@@ -27,9 +27,11 @@ Themes, keyboard shortcuts, and a shorter installation: no password hash to make
   still follows your system. The light or dark you had chosen stays.
 - **Themes of your own,** up to 20. Choose six colors with a sample beside them; Cassetta calculates the rest, and warns you when a text gets hard to read. You can export a theme as a file and import it elsewhere.
 - **Your theme follows you** to every device you sign in on, and is in the backup. Guests choose their own, which stays in their browser; they never see yours.
-- **Keyboard shortcuts.** `O`, `R`, `S` and `A` open the overview, Rewind, Settings and About. The left and right arrow keys change the overview's time frame, as they do the period in Rewind. Shift with up
-  and down changes the kind of period in Rewind and the section in Settings. `?` shows them all, and so does a button on the About page ([guide](docs/usage.md#keyboard-shortcuts)).
+- **Keyboard shortcuts.** `O`, `R`, `S` and `A` open the overview, Rewind, Settings and About. The left and right arrow keys change the overview's time frame and the section in Settings, as they
+  do the period in Rewind, where Shift with them changes the kind of period. `?` shows them all, and so does a button on the About page ([guide](docs/usage.md#keyboard-shortcuts)).
 - **A switch to turn the shortcuts off** in Settings › Appearance, for you and, separately, for each guest in their browser. They are on at first. Off, Rewind's left and right are off too.
+- **Cassetta asks before you lose changes in Settings.** Leave a form that you haven't saved, by a link, a key, Back or signing out, and you can stay or discard them. The theme editor asks too, and so
+  does the browser before it closes the tab ([guide](docs/usage.md#changes-you-havent-saved)).
 - **Set the admin password in the browser.** A new installation writes a one-time setup code to its log. The setup page asks for it and for a password, then for your ListenBrainz username or a
   backup, as before. Without the code nobody else can take over a new installation. Over plain HTTP the page warns you before you type anything.
 - **Change the password in Settings › Account.** Enter the current one and a new one: all other devices are signed out, and this browser stays signed in. Wrong passwords there are slowed down
@@ -42,6 +44,7 @@ Themes, keyboard shortcuts, and a shorter installation: no password hash to make
 
 ### Changed
 
+- **A page that crashes** says so and offers to load it again. Before, the screen went blank.
 - **Undoing a restore with `before-restore.db` also brings back the password of that time.** The guide has [a step for it](docs/deploy.md#undoing-a-restore).
 - **Starting over with an empty database** asks for a setup code and a new password.
 
