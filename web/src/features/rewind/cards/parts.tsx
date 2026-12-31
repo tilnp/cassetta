@@ -1,6 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 import type { Schemas } from "../../../api/client";
+import { partsText, type Part } from "../../../format";
+import { Counts } from "../../../motion/Count";
 import { Cover } from "../../home/TopList";
 import { RewindCard } from "../Collage";
 import { fit } from "../fit";
@@ -97,7 +99,7 @@ export function Fact({
   of = [],
 }: {
   title: string;
-  figure: string;
+  figure: readonly Part[];
   // lines are said under the figure, the first the most important (a name, or else never shortened), the last (a date) never shortened;
   // an empty one is left out.
   lines: (string | null)[];
@@ -119,9 +121,9 @@ export function Fact({
             <p
               data-figure
               className="leading-8 font-semibold tracking-tight"
-              style={fit(figure, "var(--figure)")}
+              style={fit(partsText(figure), "var(--figure)")}
             >
-              {figure}
+              <Counts parts={figure} />
             </p>
             {first && (
               // One line where two more follow: the last may need two.

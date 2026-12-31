@@ -7,7 +7,7 @@ import {
   type ComponentPropsWithoutRef,
 } from "react";
 
-import { formatCount } from "../format";
+import { formatCount, type Part } from "../format";
 import { count } from "./counting";
 import { motionMs, moves } from "./timing";
 
@@ -81,14 +81,6 @@ export function Count({
       )}
     </As>
   );
-}
-
-// Part of a figure: a number, which counts, or words, which don't.
-export type Part = number | string;
-
-// partsText is what a figure says.
-export function partsText(parts: readonly Part[]): string {
-  return parts.map((p) => (typeof p === "number" ? formatCount(p) : p)).join("");
 }
 
 // Counts is a figure of numbers and words, "17 h 4 min": the words stand still.

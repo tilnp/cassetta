@@ -4,6 +4,14 @@ export function formatCount(n: number): string {
   return count.format(n);
 }
 
+// Part of a figure: a number, which may count up (motion/Count.tsx), or words, which don't.
+export type Part = number | string;
+
+// partsText is what a figure says.
+export function partsText(parts: readonly Part[]): string {
+  return parts.map((p) => (typeof p === "number" ? formatCount(p) : p)).join("");
+}
+
 // formatDateTime shows an instant in the zone statistics use (Settings.timezone), 24-hour; the browser's zone if
 // that one is unknown to it.
 export function formatDateTime(iso: string, timeZone?: string): string {

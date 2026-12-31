@@ -9,7 +9,7 @@ import { overviewRefresh } from "../../api/refresh";
 import { useViewer } from "../../api/viewer";
 import { Skeleton } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
-import { formatCount } from "../../format";
+import { partsText, type Part } from "../../format";
 import { apiQuery, type Timeframe } from "../../timeframes";
 
 export type ChartKind = "artists" | "albums" | "tracks";
@@ -166,8 +166,10 @@ function rank(n: number): string {
 
 // plays is an entry's count with its unit, shown on every entry (docs/design.md, ranked rows): "1,234 plays".
 export function plays(n: number): string {
-  return `${formatCount(n)} ${n === 1 ? "play" : "plays"}`;
+  return partsText(playsParts(n));
 }
+
+export const playsParts = (n: number): Part[] => [n, n === 1 ? " play" : " plays"];
 
 // ROW is a ranked row's box (docs/design.md, Ranked list rows): exactly --row tall (3 rem where nothing sets it), the
 // border between rows inside it, so a column of rows has a known length and the lists end level; its parts centred
