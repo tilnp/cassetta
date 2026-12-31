@@ -39,13 +39,15 @@ describe("the cards' entrance", () => {
     duo: () => <RewindCard title="Duo">d</RewindCard>,
     session: () => <RewindCard title="Session">s</RewindCard>,
   };
-  const delays = (container: HTMLElement) =>
-    [...container.querySelectorAll<HTMLElement>("[data-card]")].map((c) => c.style.animationDelay);
+  const places = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>("[data-card]")].map((c) =>
+      c.style.getPropertyValue("--card"),
+    );
 
   it("is one after another, in the order they are read", () => {
     const { container } = render(<Collage cards={cards} />);
     expect(container.querySelector("[data-entrance]")).toBeInTheDocument();
-    expect(delays(container)).toEqual(["0ms", "30ms", "60ms"]);
+    expect(places(container)).toEqual(["0", "1", "2"]);
   });
 
   it("is over with the last card's, so one that changes its place later doesn't come in again", () => {
@@ -66,7 +68,7 @@ describe("the cards' entrance", () => {
   it("isn't the skeleton's", () => {
     const { container } = render(<CollageSkeleton />);
     expect(container.querySelector("[data-entrance]")).toBeNull();
-    expect(new Set(delays(container))).toEqual(new Set([""]));
+    expect(new Set(places(container))).toEqual(new Set([""]));
   });
 });
 

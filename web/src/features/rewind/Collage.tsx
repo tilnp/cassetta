@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -58,8 +59,6 @@ const COLUMNS: Record<Columns, string> = { 4: "grid-cols-4", 2: "grid-cols-2", 1
 const WIDTH: Record<number, string> = { 1: "col-span-1", 2: "col-span-2", 4: "col-span-4" };
 const HEIGHT: Record<number, string> = { 1: "row-span-1", 2: "row-span-2" };
 
-const STAGGER = 30; // ms between two cards' entrances
-
 function Grid({
   ids,
   entrance = false,
@@ -94,7 +93,8 @@ function Grid({
             key={t.id}
             data-card={t.id}
             data-geometry={t.id === "main" ? "rewind-main" : undefined}
-            style={entrance ? { animationDelay: `${String(i * STAGGER)}ms` } : undefined}
+            // Its place in the entrance, from which the stylesheet has its delay.
+            style={entrance ? ({ "--card": i } as CSSProperties) : undefined}
             className={`min-w-0 ${WIDTH[t.width] ?? ""} ${HEIGHT[t.height] ?? ""}`}
           >
             {children(t, {
