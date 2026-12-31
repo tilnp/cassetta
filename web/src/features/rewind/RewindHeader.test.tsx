@@ -168,9 +168,78 @@ describe("the header of Rewind", () => {
       expect(at()).toBe("/rewind/2025-03");
     });
 
+    it.each([
+      ["rewind.longer", "2025-W14", "2025-04", "April 2025"],
+      ["rewind.longer", "2025-03", "2025", "2025"],
+      ["rewind.longer", "2025", "all", "All time"],
+      ["rewind.shorter", "all", "2025", "2025"],
+      ["rewind.shorter", "2025", "2025-12", "December 2025"],
+    ] as const)("%s leads from %s to %s, where the kind's link leads", (id, from, to, name) => {
+      show(from);
+      const links = within(kinds()).getAllByRole("link");
+      const i = links.findIndex((a) => a.getAttribute("aria-current"));
+      const link = links[i + (id === "rewind.longer" ? 1 : -1)];
+      expect(press(id)).toBe(false);
+      expect(at()).toBe(link?.getAttribute("href"));
+      expect(said()).toBe(link?.getAttribute("title"));
+      expect([at(), said()]).toEqual([`/rewind/${to}`, name]);
+      expect(document.body).toHaveFocus();
+    });
+
+    it.each([
+      ["rewind.longer", "all"],
+      ["rewind.shorter", "2025-W14"],
+    ] as const)("%s stays at the last kind, %s, and keeps the key", (id, end) => {
+      show(end);
+      expect(press(id)).toBe(false);
+      expect(at()).toBe(`/rewind/${end}`);
+    });
+
+    const only = (...open: string[]) => rewindOffers().filter((o) => open.includes(o.kind));
+
+    it("skips a kind that is closed to a guest", () => {
+      show("2025-W14", only("week", "year"));
+      press("rewind.longer");
+      expect(at()).toBe("/rewind/2025");
+      expect(press("rewind.longer")).toBe(false);
+      expect(at()).toBe("/rewind/2025");
+    });
+
+    it("has no kinds to change with only one, nor while the periods load", () => {
+      const { unmount } = show("2025", only("year"));
+      for (const id of ["rewind.longer", "rewind.shorter"] as const) expect(press(id)).toBe(true);
+      unmount();
+      show("2025", null);
+      for (const id of ["rewind.longer", "rewind.shorter"] as const) expect(press(id)).toBe(true);
+      expect(at()).toBe("/rewind/2025");
+    });
+
+    it("leaves up and down without Shift to the page's scrolling", () => {
+      show("2025-03");
+      for (const id of ["rewind.longer", "rewind.shorter"] as const)
+        expect(press(id, { shiftKey: false })).toBe(true);
+      expect(at()).toBe("/rewind/2025-03");
+    });
+
+    it("leaves Shift with up and down alone while text is selected, which it extends", () => {
+      show("2025-03");
+      getSelection()?.selectAllChildren(screen.getByRole("heading", { level: 1 }));
+      expect(press("rewind.longer")).toBe(true);
+      expect(at()).toBe("/rewind/2025-03");
+      getSelection()?.removeAllRanges();
+      expect(press("rewind.longer")).toBe(false);
+      expect(at()).toBe("/rewind/2025");
+    });
+
     it("leaves the arrow keys to a chart or a menu in it", () => {
       show("2025-03", rewindOffers(), <div data-testid="on" role="listbox" />);
-      expect(press("rewind.previous", {}, screen.getByTestId("on"))).toBe(true);
+      for (const id of [
+        "rewind.previous",
+        "rewind.next",
+        "rewind.longer",
+        "rewind.shorter",
+      ] as const)
+        expect(press(id, {}, screen.getByTestId("on"))).toBe(true);
       expect(at()).toBe("/rewind/2025-03");
     });
 
