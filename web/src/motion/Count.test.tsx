@@ -1,8 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 
+import { partsText } from "../format";
 import { frames, setMotion } from "../test/motion";
 import { resetTab, showTab } from "../test/render";
-import { Count, Counts, Entrance, partsText } from "./Count";
+import { Count, Counts, Entrance } from "./Count";
 
 const shown = () =>
   [...document.querySelectorAll("[data-count]")].map((e) => e.getAttribute("data-count"));

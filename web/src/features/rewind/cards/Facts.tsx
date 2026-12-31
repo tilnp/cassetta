@@ -1,7 +1,7 @@
 import type { Schemas } from "../../../api/client";
 import { formatCount } from "../../../format";
-import { plays } from "../../home/TopList";
-import { dateText, lengthOf, percent } from "../dates";
+import { plays, playsParts } from "../../home/TopList";
+import { dateText, lengthParts, percentParts } from "../dates";
 import { Fact } from "./parts";
 import { creditOf } from "./TopCard";
 
@@ -12,7 +12,7 @@ export function OnRepeat({ onRepeat }: { onRepeat: Schemas["RewindOnRepeat"] }) 
   return (
     <Fact
       title="On repeat"
-      figure={plays(onRepeat.plays)}
+      figure={playsParts(onRepeat.plays)}
       lines={[track.name, creditOf(track), when ? `In one week: ${when}` : "In one week"]}
       of={[track]}
     />
@@ -24,7 +24,7 @@ export function Session({ session }: { session: Schemas["RewindSession"] }) {
   return (
     <Fact
       title="Longest session"
-      figure={lengthOf(session.seconds)}
+      figure={lengthParts(session.seconds)}
       lines={[`${plays(session.plays)} without a break`, dateText(session.date)]}
     />
   );
@@ -36,7 +36,7 @@ export function Binge({ binge }: { binge: Schemas["RewindBinge"] }) {
   return (
     <Fact
       title="Biggest binge"
-      figure={plays(binge.plays)}
+      figure={playsParts(binge.plays)}
       lines={[binge.artist.name, when ? `In a row: ${when}` : "In a row"]}
       of={[binge.artist]}
     />
@@ -48,7 +48,7 @@ export function Duo({ duo }: { duo: Schemas["RewindDuo"] }) {
   return (
     <Fact
       title="Best duo"
-      figure={plays(duo.plays)}
+      figure={playsParts(duo.plays)}
       lines={[duo.artists.map((a) => a.name).join(" & "), "Played together"]}
       of={duo.artists}
     />
@@ -61,7 +61,7 @@ export function Diversity({ diversity }: { diversity: Schemas["RewindDiversity"]
   return (
     <Fact
       title="Diversity"
-      figure={percent(share)}
+      figure={percentParts(share)}
       lines={[
         top === 1 ? "of plays by one artist" : `of plays by the top ${String(top)} artists`,
         `${formatCount(playedOnce)} ${playedOnce === 1 ? "artist" : "artists"} played only once`,
