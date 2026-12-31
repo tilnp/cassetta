@@ -16,6 +16,7 @@ import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
 import { SetupRoute } from "./features/setup/SetupRoute";
 import { Shortcuts } from "./shortcuts/Shortcuts";
+import { UnsavedGuard } from "./unsaved/UnsavedGuard";
 
 // The import is Settings › Data (owner, PR #11; its own page since 2026-12-15); /import stays as an alias, keeping its
 // ?job=.
@@ -37,6 +38,7 @@ function Layout() {
         </SetupGate>
       </AppShell>
       <Shortcuts />
+      <UnsavedGuard />
     </>
   );
 }
