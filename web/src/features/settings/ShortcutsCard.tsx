@@ -99,7 +99,7 @@ function Switch({
         <CheckboxField
           ref={box}
           label="Keyboard shortcuts"
-          hint="Press ? on any page to see them all. Off, Esc, Enter, Tab and the arrow keys inside a control still work."
+          hint="Press ? on any page to see them all. Esc, Enter, Tab and the arrow keys inside a control work either way."
           checked={on}
           disabled={disabled}
           onChange={(e) => {

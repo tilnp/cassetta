@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { SHORTCUTS, type ShortcutId } from "../../web/src/shortcuts/registry.ts";
-import { test } from "./fixtures";
-import { pressShortcut, shortcuts, signIn } from "./helpers";
+import { cutOff } from "./cut";
+import { LAYOUT, test } from "./fixtures";
+import { expectAccessible, pressShortcut, settled, shortcuts, signIn } from "./helpers";
 
 // The keyboard shortcuts (ADR-0036) in a real browser, whose own use of a key comes into play. The keys come from the registry. The admin's switch is in
 // admin-shortcuts.spec.ts; every single rule in web/src/shortcuts/.
@@ -128,7 +129,7 @@ test("a field takes the keys as text, and an open list lets none through", async
   await expect(page.getByRole("dialog")).toHaveCount(1);
 });
 
-test("a date field, a radio button and the heatmap keep the arrow keys", async ({ page }) => {
+test("a date field and the heatmap keep the arrow keys", async ({ page }) => {
   await signIn(page);
   await page.goto("/?timeframe=custom&from=2023-11-01&to=2023-11-30");
   await shortcuts(page);
@@ -144,13 +145,15 @@ test("a date field, a radio button and the heatmap keep the arrow keys", async (
   await page.getByRole("grid", { name: /^Plays per day/ }).blur();
   await pressShortcut(page, "overview.previous"); // and now it is the page's
   await expect(page).toHaveURL("/?timeframe=all-time");
+});
 
+// As a guest: Shift with an arrow chooses the next theme, which for the admin would be every page's on the server that the tests share.
+test("a radio button keeps the arrow keys, with Shift too", async ({ page }) => {
   await page.goto("/settings/appearance");
   await shortcuts(page);
-  const theme = page.getByRole("radio", { checked: true });
-  await expect(theme).toBeEnabled();
-  await theme.focus();
+  await page.getByRole("radio", { checked: true }).focus();
   await pressShortcut(page, "settings.next");
+  await pressShortcut(page, "settings.previous");
   await expect(page).toHaveURL("/settings/appearance");
 });
 
@@ -237,4 +240,104 @@ test("a guest turns them off and on: from the About page, for this browser, in e
   await shortcuts(second, "on");
   await pressShortcut(second, "page.about");
   await expect(second).toHaveURL("/about");
+});
+
+// openList opens the list with every row there is: the admin's, on a page that is there at once.
+async function openList(page: Page) {
+  await signIn(page);
+  await page.goto("/about");
+  await shortcuts(page);
+  await expect(nav(page, "Main").getByRole("link", { name: "Rewind" })).toBeVisible();
+  await pressShortcut(page, "list");
+  await expect(list(page)).toBeVisible();
+  await list(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
+}
+
+const last = (page: Page) =>
+  list(page).getByRole("link", { name: "Turn keyboard shortcuts on or off" });
+
+test("the list's text fits every window, on phones as a sheet", LAYOUT, async ({ page }) => {
+  await openList(page);
+  const problems: Record<string, string[]> = {};
+  for (const width of [320, 360, 390, 480, 640, 767, 768, 1024, 1280, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
+    const found = await cutOff(list(page));
+    const box = (await list(page).boundingBox())!;
+    const phone = width < 768;
+    if (Math.abs(box.width - (phone ? width : 640)) > 1) found.push(`${box.width} px wide`);
+    if (phone && Math.abs(box.y + box.height - 900) > 1) found.push("not at the bottom");
+    if (Math.abs(box.x + box.width / 2 - width / 2) > 1) found.push("not in the middle");
+    // A shortcut's keys are on one line, and its row no higher than two lines of text.
+    // (On the dialog: evaluateAll on the rows crashes Playwright's Firefox here.)
+    const rows = await list(page).evaluate((d) =>
+      [...d.querySelectorAll("dl > div")]
+        .filter((row) => {
+          const tops = [...row.querySelectorAll("kbd")].map((k) => k.getBoundingClientRect().top);
+          return Math.max(...tops) - Math.min(...tops) > 1 || row.clientHeight > 60;
+        })
+        .map((row) => row.textContent ?? ""),
+    );
+    if (rows.length > 0) found.push(`rows: ${rows.join(", ")}`);
+    if (found.length > 0) problems[width] = found;
+  }
+  expect(problems).toEqual({});
+});
+
+for (const [width, height] of [
+  [1280, 360],
+  [844, 390], // a phone on its side
+  [390, 500],
+] as const)
+  test(
+    `in a low window of ${width} × ${height} the list scrolls to its end`,
+    LAYOUT,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openList(page);
+      const box = (await list(page).boundingBox())!;
+      expect(box.y).toBeGreaterThan(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+      await expect(last(page)).not.toBeInViewport();
+      await list(page).getByRole("group", { name: "Content of Keyboard shortcuts" }).focus();
+      await page.keyboard.press("End");
+      await expect(last(page)).toBeInViewport({ ratio: 1 });
+      await expect(list(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
+    },
+  );
+
+for (const [size, viewport] of [
+  ["desktop", { width: 1280, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const)
+  test(`axe: the list, on and off, ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openList(page);
+    await expectAccessible(page);
+    await page.context().clearCookies();
+    await page.goto("/settings/appearance");
+    await box(page).uncheck();
+    await page.goto("/about");
+    await shortcuts(page, "off");
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await expect(list(page).getByText("Keyboard shortcuts are off.")).toBeVisible();
+    await expectAccessible(page);
+  });
+
+test.describe("on a touch screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the list says that it needs a keyboard", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Playwright's touch screen is a mouse to CSS there");
+    await page.goto("/about");
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).tap();
+    await expect(list(page).getByText(/^You need a keyboard for these/)).toBeVisible();
+  });
+});
+
+test("with a mouse the list has no line about a keyboard", async ({ page }) => {
+  await page.goto("/about");
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await expect(list(page)).toBeVisible();
+  await expect(list(page).getByText(/^You need a keyboard for these/)).toBeHidden();
 });

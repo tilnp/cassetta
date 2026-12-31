@@ -324,6 +324,7 @@ test("the wide-font run has the tests of what fits, not of fixed sizes or behavi
     "rewind.spec.ts › the largest numbers fit",
     "› the text fits the window",
     "settings-index.spec.ts › a short page doesn't scroll",
+    "shortcuts.spec.ts › the list's text fits every window",
     "skeleton.spec.ts",
     "wide-font.spec.ts",
   ])
