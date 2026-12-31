@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { CassetteIcon } from "./icons";
@@ -12,10 +12,16 @@ interface Props {
 // main navigation, a 64 px rail at the left from 768 px up and a bottom bar on phones; the main content. No footer: the
 // version is on the About page. The header sits at the top of the rail on wide screens and is a top bar on phones.
 export function AppShell({ nav, children }: Props) {
+  const main = useRef<HTMLElement>(null);
   return (
     <div className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-16">
       <a
         href="#main"
+        onClick={(e) => {
+          e.preventDefault(); // the browser's jump would add an entry to the history that the router doesn't know (ADR-0005)
+          main.current?.scrollIntoView();
+          main.current?.focus({ preventScroll: true });
+        }}
         className="bg-accent text-accent-fg sr-only rounded-md px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
       >
         Skip to content
@@ -36,6 +42,7 @@ export function AppShell({ nav, children }: Props) {
         {nav}
       </nav>
       <main
+        ref={main}
         id="main"
         tabIndex={-1}
         className="mx-auto w-full max-w-content flex-1 px-4 py-6 outline-none md:px-6 md:py-8 lg:px-8"

@@ -98,8 +98,10 @@ test("the skip link is the first stop and moves focus to the main content", asyn
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
   await expect(skip).toBeVisible();
+  const before = await page.evaluate(() => [location.href, history.length]);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
+  expect(await page.evaluate(() => [location.href, history.length])).toEqual(before);
 });
 
 test("the tab order follows the page and focus is visible", async ({ page }) => {
