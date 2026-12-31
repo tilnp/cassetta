@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import { Count } from "../../motion/Count";
+import { frames, setMotion } from "../../test/motion";
 import { Collage, CollageSkeleton, layoutFor, RewindCard, type Room } from "./Collage";
 
 describe("layoutFor", () => {
@@ -63,6 +65,40 @@ describe("the cards' entrance", () => {
     expect(grid()).toHaveAttribute("data-entrance", "in");
     ends(tiles[2]);
     expect(grid()).toHaveAttribute("data-entrance", "done");
+  });
+
+  it("takes the numbers with it: each starts with its card, none after the last is in", () => {
+    setMotion({ count: "900ms", "card-step": "30ms" });
+    const { run } = frames();
+    const withNumber = (n: number) => () => (
+      <RewindCard title={String(n)}>
+        <Count value={n} />
+      </RewindCard>
+    );
+    const some = { main: withNumber(1000), duo: withNumber(2000), session: withNumber(3000) };
+    const { container, rerender } = render(<Collage cards={some} />);
+    const shown = () =>
+      [...container.querySelectorAll("[data-count]")].map((e) => e.getAttribute("data-count"));
+    run(0);
+    run(30);
+    expect(shown().map((n) => n !== "0")).toEqual([true, false, false]);
+    run(60);
+    expect(shown().map((n) => n !== "0")).toEqual([true, true, false]);
+    run(900);
+    expect(shown()).toHaveLength(2);
+    const last = [...container.querySelectorAll("[data-card]")].at(-1);
+    if (last) fireEvent(last, new Event("webkitAnimationEnd", { bubbles: true }));
+    expect(shown()).toHaveLength(2); // what counts goes on
+    rerender(<Collage cards={{ ...some, binge: withNumber(4000) }} />);
+    expect(shown()).toHaveLength(2);
+    run(960);
+    expect(shown()).toEqual([]);
+  });
+
+  it("can be left out", () => {
+    setMotion({ count: "900ms" });
+    const { container } = render(<Collage entrance={false} cards={cards} />);
+    expect(container.querySelector("[data-entrance]")).toHaveAttribute("data-entrance", "done");
   });
 
   it("isn't the skeleton's", () => {

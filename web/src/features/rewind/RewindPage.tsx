@@ -6,6 +6,7 @@ import { useIsAdmin } from "../../api/session";
 import { useViewer } from "../../api/viewer";
 import { Page } from "../../components/Page";
 import { ErrorView, QueryView } from "../../components/ViewState";
+import { useQuickly } from "../../motion/quickly";
 import { NoListens } from "../home/NoListens";
 import { NotFoundPage } from "../errors/NotFoundPage";
 import { cardsOf } from "./cards";
@@ -38,11 +39,13 @@ function Content({
   periods,
   rewind,
   today,
+  quickly,
 }: {
   period: Period;
   periods: ReturnType<typeof useRewindPeriods>;
   rewind: ReturnType<typeof useRewind>;
   today: string | null;
+  quickly: boolean;
 }) {
   const admin = useIsAdmin();
   if (periods.isLoadingError) {
@@ -68,8 +71,8 @@ function Content({
     <QueryView query={rewind} label="Rewind" skeleton={<CollageSkeleton />}>
       {(data) => (
         <UpdatedAt value={rewind.dataUpdatedAt}>
-          {/* Another period's cards come in anew; the same period's stay when it is read again. */}
-          <Collage key={period.address} cards={cardsOf(data, today)} />
+          {/* Another period's cards come in anew, unless it was opened in quick steps; the same period's stay when it is read again. */}
+          <Collage key={period.address} cards={cardsOf(data, today)} entrance={!quickly} />
         </UpdatedAt>
       )}
     </QueryView>
@@ -79,6 +82,7 @@ function Content({
 function Rewind({ period }: { period: Period }) {
   const periods = useRewindPeriods();
   const viewer = useViewer();
+  const quickly = useQuickly(period.address);
   const offers = periods.data?.kinds;
   const offer = offers?.find((o) => o.kind === period.kind);
   const open = offers !== undefined && status(period, offers) === "open";
@@ -104,6 +108,7 @@ function Rewind({ period }: { period: Period }) {
         periods={periods}
         rewind={rewind}
         today={viewer.data?.today ?? null}
+        quickly={quickly}
       />
     </Page>
   );

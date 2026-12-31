@@ -13,6 +13,7 @@ import {
   useSetup,
   useViewer,
 } from "../../test/handlers";
+import { frames, setMotion } from "../../test/motion";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { http, HttpResponse } from "msw";
@@ -161,6 +162,48 @@ describe("the cards' entrance", () => {
       expect(main()).toBeInTheDocument();
     });
     expect(main()).not.toBe(first);
+  });
+});
+
+describe("quick steps through the periods", () => {
+  // A row of periods, each opened at a time in ms, and what the last one is like.
+  async function steps(...opened: [at: number, title: string][]) {
+    setMotion({ count: "900ms", quick: "1000ms" });
+    let ms = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => ms);
+    open("/rewind/2025");
+    await screen.findByRole("region", { name: "In numbers" });
+    for (const [at, title] of opened) {
+      ms = at;
+      const step = title === "2024" ? /^Previous/ : /^Next/;
+      await userEvent.click(screen.getByRole("link", { name: step }));
+      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeVisible();
+      await screen.findByRole("region", { name: "In numbers" });
+    }
+    return {
+      entrance: document.querySelector("[data-entrance]")?.getAttribute("data-entrance"),
+      counting: document.querySelectorAll("[data-counting]").length > 0,
+    };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("come in and count one at a time", async () => {
+    frames();
+    expect(await steps([5000, "2024"])).toEqual({ entrance: "in", counting: true });
+  });
+
+  it("are there at once within a second", async () => {
+    const { asked } = frames();
+    expect(await steps([600, "2024"])).toEqual({ entrance: "done", counting: false });
+    expect(asked()).toBe(0); // nothing of the one before goes on
+  });
+
+  it("come in again after a pause", async () => {
+    frames();
+    expect(await steps([600, "2024"], [2000, "2025"])).toEqual({ entrance: "in", counting: true });
   });
 });
 
