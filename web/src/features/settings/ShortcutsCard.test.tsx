@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import { switchRole } from "../../api/session";
 import {
   problem,
   useSession,
@@ -195,6 +196,26 @@ describe("the way from the list to the switch", () => {
     await waitFor(async () => {
       expect(await box()).toHaveFocus();
     });
+  });
+
+  // As after a restore, or a sign-out in another tab: the card is a new one, at the same address.
+  it("doesn't take the focus again when the card comes back", async () => {
+    useSession("admin");
+    const { client } = renderAt("/about");
+    await shortcutsAre("on");
+    press("list", {}, document.body);
+    await userEvent.click(await screen.findByRole("link", { name: /^Turn keyboard shortcuts/ }));
+    await waitFor(async () => {
+      expect(await box()).toHaveFocus();
+    });
+    const before = await box();
+    act(() => {
+      switchRole(client, { role: "guest" });
+    });
+    await waitFor(async () => {
+      expect(await box()).not.toBe(before);
+    });
+    expect(await box()).not.toHaveFocus();
   });
 
   it("takes no focus on the page without it", async () => {
