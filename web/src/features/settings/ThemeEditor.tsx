@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 
 import { ApiError } from "../../api/errors";
 import { genericFailure } from "../../api/messages";
@@ -11,6 +11,8 @@ import { Button } from "../../components/ui";
 import { useFocusOnError } from "../../components/useFocusOnError";
 import type { ColorName, Colors } from "../../theme/colors";
 import { isName, MAX_NAME } from "../../theme/own";
+import { askFirst } from "../../unsaved/ask";
+import { useUnsaved } from "../../unsaved/state";
 import { ColorChoice, ColorFields } from "./ColorControls";
 import { ThemeSample } from "./ThemeSample";
 import { DELETED, FULL, NAME_ERRORS, readings } from "./themeTexts";
@@ -37,7 +39,7 @@ const nameRule = (name: string) =>
         : "pattern";
 
 // ThemeEditor makes or changes a theme of one's own (docs/design.md, Settings; ADR-0035). The page behind keeps its colors until the theme is saved: only the
-// sample, which stays in view above the fields, has the new ones.
+// sample, which stays in view above the fields, has the new ones. Closing it with changes asks first, as leaving a page does (ADR-0005).
 export function ThemeEditor({
   title,
   start,
@@ -61,7 +63,24 @@ export function ThemeEditor({
   const [resets, setResets] = useState(0);
   const [tried, setTried] = useState({ times: 0, field: "" });
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<unknown>();
+  const focused = useRef<Element | null>(null); // as the save began
+
+  const changed = typing || !same(draft, start);
+  useUnsaved(!changed || saved ? "nothing" : saving ? "saving" : "changed");
+  const close = () => {
+    askFirst(onClose);
+  };
+  // Only now, when nothing is unsaved any more: who waits for the save to leave the page goes on then.
+  useEffect(() => {
+    if (saved) onClose();
+  }, [saved, onClose]);
+  // Its fields can't have the focus during a save.
+  useEffect(() => {
+    if (failure === undefined || saving || document.activeElement !== document.body) return;
+    if (focused.current instanceof HTMLElement) focused.current.focus({ preventScroll: true });
+  }, [failure, saving]);
 
   const name = draft.name.trim();
   const refusedName = fieldErrors(failure).get("/name");
@@ -82,11 +101,12 @@ export function ThemeEditor({
     setTried((old) => ({ times: old.times + 1, field }));
     if (field === "hex" && !typing && !atField && refused[0]) setSelected(refused[0].color);
     if (field) return;
+    focused.current = document.activeElement;
     setSaving(true);
     setFailure(undefined);
     try {
       await onSave({ name, colors: draft.colors });
-      onClose();
+      setSaved(true);
     } catch (error) {
       setFailure(error);
       setSaving(false);
@@ -94,12 +114,7 @@ export function ThemeEditor({
   }
 
   return (
-    <FormDialog
-      title={title}
-      onClose={onClose}
-      keep={saving || typing || !same(draft, start)}
-      returnFocus={returnFocus}
-    >
+    <FormDialog title={title} onClose={close} keep={saving || changed} returnFocus={returnFocus}>
       <form
         ref={form}
         noValidate
@@ -110,34 +125,37 @@ export function ThemeEditor({
         <div className="bg-surface border-border sticky -top-5 z-10 -mx-5 -mt-5 border-b px-5 pt-5 pb-3">
           <ThemeSample colors={draft.colors} />
         </div>
-        <TextField
-          label="Name"
-          name="name"
-          value={draft.name}
-          autoComplete="off"
-          error={NAME_ERRORS[brokenName ?? refusedName ?? ""]}
-          onChange={(e) => {
-            change({ name: e.target.value });
-          }}
-        />
-        <ColorChoice
-          colors={draft.colors}
-          selected={selected}
-          onSelect={(color) => {
-            setSelected(color);
-            setTyping(false);
-          }}
-        />
-        <ColorFields
-          key={`${selected} ${String(resets)}`}
-          name={selected}
-          color={draft.colors[selected]}
-          error={atField?.text}
-          onChange={(hex) => {
-            change({ colors: { ...draft.colors, [selected]: hex } });
-          }}
-          onInvalid={setTyping}
-        />
+        {/* What is changed during a save would be lost with the dialog, which closes after it. */}
+        <div className="contents" inert={saving}>
+          <TextField
+            label="Name"
+            name="name"
+            value={draft.name}
+            autoComplete="off"
+            error={NAME_ERRORS[brokenName ?? refusedName ?? ""]}
+            onChange={(e) => {
+              change({ name: e.target.value });
+            }}
+          />
+          <ColorChoice
+            colors={draft.colors}
+            selected={selected}
+            onSelect={(color) => {
+              setSelected(color);
+              setTyping(false);
+            }}
+          />
+          <ColorFields
+            key={`${selected} ${String(resets)}`}
+            name={selected}
+            color={draft.colors[selected]}
+            error={atField?.text}
+            onChange={(hex) => {
+              change({ colors: { ...draft.colors, [selected]: hex } });
+            }}
+            onInvalid={setTyping}
+          />
+        </div>
         <div role="status" className="flex flex-col gap-1 empty:hidden">
           {weak
             .filter((r) => r !== atField)
@@ -159,7 +177,7 @@ export function ThemeEditor({
           <Button
             variant="ghost"
             className="mr-auto"
-            disabled={saving || (same(draft, start) && !typing)}
+            disabled={saving || !changed}
             onClick={() => {
               change(start);
               setTyping(false);
@@ -169,7 +187,7 @@ export function ThemeEditor({
           >
             Reset
           </Button>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={close}>Cancel</Button>
           <Button type="submit" variant="primary" disabled={saving}>
             Save theme
           </Button>

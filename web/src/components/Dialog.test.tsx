@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 
-import { ModalBody, showModal } from "./Dialog";
+import { FormDialog, ModalBody, showModal } from "./Dialog";
 
 // jsdom lays nothing out and has no ResizeObserver: the heights are set here, and a size change is told by hand. What a browser
 // makes of it (the keys, the focus) is in e2e/tests/modal-scroll.spec.ts.
@@ -105,5 +105,56 @@ describe("showModal", () => {
     close();
     expect(kept()).toBe("");
     dialog.remove();
+  });
+
+  // The question about unsaved changes lies over the theme editor.
+  it.each([
+    ["upper", [1, 0]],
+    ["lower", [0, 1]],
+  ])("keeps the space until both of two dialogs are closed, the %s one first", (_, order) => {
+    height = 400;
+    const dialogs = [0, 1].map(() => document.body.appendChild(document.createElement("dialog")));
+    const closes = dialogs.map((dialog) => showModal(dialog));
+    const kept = () => document.documentElement.style.getPropertyValue("--page-scrollbar");
+    expect(kept()).not.toBe("");
+    closes[order[0] ?? 0]?.();
+    expect(kept()).not.toBe("");
+    closes[order[1] ?? 0]?.();
+    expect(kept()).toBe("");
+    for (const dialog of dialogs) dialog.remove();
+  });
+});
+
+// Chrome closes a dialog on Esc whatever the page says, if nothing was clicked or typed since the last Esc: a cancel that can't be prevented, then close.
+describe("a dialog that the browser closes by itself", () => {
+  const show = (onClose: () => void) => {
+    const { unmount } = render(
+      <FormDialog title="Editor" onClose={onClose} keep returnFocus={() => undefined}>
+        <input aria-label="Name" />
+      </FormDialog>,
+    );
+    const dialog = screen.getByRole<HTMLDialogElement>("dialog");
+    return { dialog, unmount };
+  };
+
+  it("is shown again before it hears of it, with the focus where it was", () => {
+    const heard: boolean[] = [];
+    const { dialog } = show(() => heard.push(dialog.open));
+    screen.getByRole("textbox").focus();
+    dialog.dispatchEvent(new Event("cancel"));
+    expect(heard).toEqual([]);
+    screen.getByRole("button", { name: "Close" }).focus(); // it gives it to the first button as it shows it again
+    dialog.close(); // as the browser does next
+    expect(heard).toEqual([true]);
+    expect(dialog.open).toBe(true);
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("isn't shown again when the page closes it", () => {
+    const closed = vi.fn();
+    const { dialog, unmount } = show(closed);
+    unmount();
+    expect(dialog.open).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
   });
 });

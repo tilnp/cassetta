@@ -6,17 +6,33 @@ import { CloseIcon } from "./icons";
 // so a click on the dialog itself is on the scrim; so must its press be: a drag from the content to the scrim
 // (selecting a name) ends in a click on the dialog too. The second click of a double click on what opened it
 // (detail 2) lands on the scrim of the dialog the first one opened, and closes nothing. keep: only Esc closes it.
+//
+// Chrome closes a dialog on Esc in any case if nobody clicked or typed since the last Esc: its cancel can't be prevented then. onClose may only ask
+// (the theme editor), so the dialog is shown again first, below whatever onClose opens, as if Esc had been an ordinary one.
 export function useDialogClose(
   ref: RefObject<HTMLDialogElement | null>,
   onClose: () => void,
   keep = false,
 ) {
+  const forced = useRef<{ focus: Element | null }>(undefined);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     const cancel = (e: Event) => {
       if (e.target !== dialog) return; // a file field's cancel bubbles
+      if (!e.cancelable) {
+        forced.current = { focus: document.activeElement };
+        return;
+      }
       e.preventDefault();
+      onClose();
+    };
+    const closed = () => {
+      const by = forced.current;
+      forced.current = undefined;
+      if (!by) return; // by the page
+      dialog.showModal();
+      if (by.focus instanceof HTMLElement) by.focus.focus({ preventScroll: true });
       onClose();
     };
     let pressed: EventTarget | null = null;
@@ -27,10 +43,12 @@ export function useDialogClose(
       if (!keep && e.target === dialog && pressed === dialog && e.detail < 2) onClose();
     };
     dialog.addEventListener("cancel", cancel);
+    dialog.addEventListener("close", closed);
     dialog.addEventListener("mousedown", press);
     dialog.addEventListener("click", click);
     return () => {
       dialog.removeEventListener("cancel", cancel);
+      dialog.removeEventListener("close", closed);
       dialog.removeEventListener("mousedown", press);
       dialog.removeEventListener("click", click);
     };
@@ -54,7 +72,8 @@ function scrollbarWidth(): number {
 // the page would have if it still scrolled, and index.css keeps that space free. The width is measured before the modal
 // opens, while the page isn't locked; whether the page would have a scrollbar also while it is open, since the page can grow
 // and the window can change. Only the value is set here: the lock is index.css's, so nothing can stay locked. Through the
-// CSSOM, which the Content-Security-Policy allows, unlike a style attribute.
+// CSSOM, which the Content-Security-Policy allows, unlike a style attribute. A second one can lie over the first: the space is kept until both are closed.
+let modals = 0;
 export function showModal(dialog: HTMLDialogElement): () => void {
   const root = document.documentElement;
   const width = scrollbarWidth();
@@ -68,6 +87,7 @@ export function showModal(dialog: HTMLDialogElement): () => void {
     if (root.scrollHeight > root.clientHeight) keep(width);
   };
   if (!dialog.open) dialog.showModal();
+  modals++;
   measure();
   window.addEventListener("resize", measure);
   const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
@@ -76,7 +96,8 @@ export function showModal(dialog: HTMLDialogElement): () => void {
     window.removeEventListener("resize", measure);
     observer?.disconnect();
     dialog.close();
-    root.style.removeProperty("--page-scrollbar");
+    modals--;
+    if (modals === 0) root.style.removeProperty("--page-scrollbar");
   };
 }
 
