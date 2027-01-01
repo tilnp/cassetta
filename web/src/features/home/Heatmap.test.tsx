@@ -512,6 +512,70 @@ describe("the squares' appearing", () => {
     expect(appearing()).toBe(false);
   });
 
+  it.each([
+    [
+      "another theme",
+      () => {
+        for (const s of squares())
+          if (s.dataset["level"] === "0") s.style.setProperty("background-color", "red");
+      },
+    ],
+    [
+      "another zoom",
+      () => {
+        vi.stubGlobal("devicePixelRatio", 1.5);
+      },
+    ],
+  ])("is over at once with %s: what it draws has the old one", (_, change) => {
+    const { run } = frames();
+    motion();
+    show();
+    run(0);
+    run(100);
+    expect(appearing()).toBe(true);
+    drawn = [];
+    change();
+    run(116);
+    expect(drawn).toEqual([]);
+    expect(appearing()).toBe(false);
+  });
+
+  it("goes on with other days read meanwhile, in their own levels' colors", () => {
+    const { run } = frames();
+    motion();
+    const sheet = document.head.appendChild(document.createElement("style"));
+    sheet.textContent = [0, 1, 2, 3, 4]
+      .map((n) => `[data-level="${String(n)}"] { background-color: rgb(0, 0, ${String(n)}) }`)
+      .join("");
+    const { rerender } = show();
+    run(0);
+    run(100);
+    rerender(
+      <Heatmap days={[...days, { date: "2025-12-09", plays: 50, durationMs: 0 }]} today={TODAY} />,
+    );
+    run(116);
+    expect(appearing()).toBe(true);
+    sheet.remove();
+  });
+
+  it("is as sharp as the screen", () => {
+    vi.stubGlobal("devicePixelRatio", 3);
+    frames();
+    motion();
+    show();
+    expect(hidden).toEqual([[0, 0, 53 * 14 * 3, 7 * 14 * 3]]);
+  });
+
+  it("stops when the page is left", () => {
+    const { run, asked } = frames();
+    motion();
+    const { unmount } = show();
+    run(0);
+    run(100);
+    unmount();
+    expect(asked()).toBe(0);
+  });
+
   it("is over at once where nothing can be drawn", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     motion();
