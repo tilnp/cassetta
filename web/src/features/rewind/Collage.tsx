@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -11,6 +12,8 @@ import {
 
 import { Skeleton } from "../../components/ui";
 import { Entrance } from "../../motion/Count";
+import { move } from "../../motion/counting";
+import { motionMs, moves } from "../../motion/timing";
 import { CARDS, pack, type CardId, type Columns, type Tile } from "./pack";
 
 // Room is what a card gets: its size in columns and rows, whether it is wide (28 rem or more), so it can set its parts side by
@@ -72,9 +75,21 @@ function Grid({
   const ref = useRef<HTMLDivElement>(null);
   const { columns, column } = useLayout(ref);
   const key = ids.join();
-  // Once the last card is in, the entrance is over: a card that changes its place later (another width, one more card) is put into
-  // the page anew, which would start its animation again.
-  const [entered, setEntered] = useState(!entrance);
+  // Once the last card is in, or nothing may move any more, the entrance is over: a card that changes its place later (another width, one
+  // more card) is put into the page anew, which would start its animation again, and so would motion that is switched on again.
+  const [entered, setEntered] = useState(() => !entrance || !moves("enter"));
+  const [first] = useState(ids.length);
+  useEffect(() => {
+    if (entered) return;
+    return move({
+      length: () => motionMs("enter"),
+      delay: (first - 1) * motionMs("card-step"),
+      draw: () => undefined, // the stylesheet does
+      end: () => {
+        setEntered(true);
+      },
+    });
+  }, [entered, first]);
   const tiles = useMemo(() => pack(key.split(",") as CardId[], columns), [key, columns]);
   return (
     // The tiles' order is the one they are read in; the browser puts each where pack did (pack.test.ts).
@@ -82,9 +97,6 @@ function Grid({
       ref={ref}
       data-collage={columns}
       data-entrance={entrance ? (entered ? "done" : "in") : undefined}
-      onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget.lastElementChild) setEntered(true);
-      }}
       className={`grid auto-rows-[11rem] grid-flow-row-dense gap-4 ${COLUMNS[columns]}`}
     >
       {tiles.map((t, i) => {

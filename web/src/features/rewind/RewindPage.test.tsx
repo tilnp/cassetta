@@ -180,7 +180,7 @@ describe("another period while the numbers count", () => {
   const step = (name: RegExp) => userEvent.click(screen.getByRole("link", { name }));
 
   beforeEach(() => {
-    setMotion({ count: "900ms", "card-step": "30ms" });
+    setMotion({ enter: "180ms", count: "900ms", "card-step": "30ms" });
     server.use(
       http.get("/api/rewind/:period", ({ params }) => {
         const own = rewind();
@@ -266,7 +266,7 @@ describe("another period while the numbers count", () => {
   });
 
   it("is there at once where nothing may move", async () => {
-    setMotion({ count: "0ms", "card-step": "0ms" });
+    setMotion({ enter: "0ms", count: "0ms", "card-step": "0ms" });
     open("/rewind/2025");
     await numbers();
     await step(/^Previous/);
