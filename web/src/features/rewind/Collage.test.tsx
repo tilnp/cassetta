@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 import { Count } from "../../motion/Count";
 import { frames, setMotion } from "../../test/motion";
@@ -46,6 +46,28 @@ describe("the cards' entrance", () => {
       c.style.getPropertyValue("--card"),
     );
 
+  beforeEach(() => {
+    setMotion({ enter: "180ms" });
+  });
+
+  it("is over at once without motion, so none comes in later, when the system allows it again", () => {
+    setMotion({ enter: "0ms" });
+    const { container } = render(<Collage cards={cards} />);
+    expect(container.querySelector("[data-entrance]")).toHaveAttribute("data-entrance", "done");
+  });
+
+  it("is over when motion is switched off meanwhile", () => {
+    const { run, asked } = frames();
+    const { container } = render(<Collage cards={cards} />);
+    const grid = container.querySelector("[data-entrance]");
+    run(0);
+    expect(grid).toHaveAttribute("data-entrance", "in");
+    setMotion({ enter: "0ms" });
+    run(16);
+    expect(grid).toHaveAttribute("data-entrance", "done");
+    expect(asked()).toBe(0);
+  });
+
   it("is one after another, in the order they are read", () => {
     const { container } = render(<Collage cards={cards} />);
     expect(container.querySelector("[data-entrance]")).toBeInTheDocument();
@@ -53,18 +75,16 @@ describe("the cards' entrance", () => {
   });
 
   it("is over with the last card's, so one that changes its place later doesn't come in again", () => {
+    setMotion({ "card-step": "30ms" });
+    const { run, asked } = frames();
     const { container } = render(<Collage cards={cards} />);
-    const grid = () => container.querySelector("[data-entrance]");
-    const tiles = [...container.querySelectorAll("[data-card]")];
-    // jsdom has no AnimationEvent, so React listens for the prefixed name.
-    const ends = (on: Element | null | undefined) =>
-      on && fireEvent(on, new Event("webkitAnimationEnd", { bubbles: true }));
-    expect(grid()).toHaveAttribute("data-entrance", "in");
-    ends(tiles[0]); // the first one's
-    ends(tiles[2]?.firstElementChild); // of something in the last one
-    expect(grid()).toHaveAttribute("data-entrance", "in");
-    ends(tiles[2]);
-    expect(grid()).toHaveAttribute("data-entrance", "done");
+    const grid = container.querySelector("[data-entrance]");
+    run(0);
+    run(239);
+    expect(grid).toHaveAttribute("data-entrance", "in");
+    run(240); // the third card's 60 ms, and its 180 ms
+    expect(grid).toHaveAttribute("data-entrance", "done");
+    expect(asked()).toBe(0);
   });
 
   it("takes the numbers with it: each starts with its card, none after the last is in", () => {
@@ -86,9 +106,7 @@ describe("the cards' entrance", () => {
     expect(shown().map((n) => n !== "0")).toEqual([true, true, false]);
     run(900);
     expect(shown()).toHaveLength(2);
-    const last = [...container.querySelectorAll("[data-card]")].at(-1);
-    if (last) fireEvent(last, new Event("webkitAnimationEnd", { bubbles: true }));
-    expect(shown()).toHaveLength(2); // what counts goes on
+    expect(container.querySelector("[data-entrance]")).toHaveAttribute("data-entrance", "done");
     rerender(<Collage cards={{ ...some, binge: withNumber(4000) }} />);
     expect(shown()).toHaveLength(2);
     run(960);
