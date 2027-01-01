@@ -56,10 +56,20 @@ export function Appearing({
     canvas.width = Math.ceil(weeks * CELL * unit);
     canvas.height = Math.ceil(7 * CELL * unit);
     const card = getComputedStyle(canvas).color;
-    const colors = [0, 1, 2, 3, 4].map((level) => {
-      const square = grid.current?.querySelector(`[data-level="${String(level)}"]`);
-      return square ? getComputedStyle(square).backgroundColor : card;
-    });
+    // The levels' colors, as the squares that are there have them.
+    const look = () =>
+      [0, 1, 2, 3, 4].map((level) => {
+        const square = grid.current?.querySelector(`[data-level="${String(level)}"]`);
+        return square && getComputedStyle(square).backgroundColor;
+      });
+    let colors = look();
+    // Another theme or zoom meanwhile: the page's own squares have it at once.
+    const changed = () => {
+      const now = look();
+      const other = now.some((color, i) => color && colors[i] && color !== colors[i]);
+      colors = now;
+      return other || getComputedStyle(canvas).color !== card || scale * devicePixelRatio !== unit;
+    };
     c.fillStyle = card;
     c.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -96,7 +106,7 @@ export function Appearing({
       }
     };
     return move({
-      length: () => (motionMs("square") > 0 ? length : 0),
+      length: () => (motionMs("square") > 0 && !changed() ? length : 0),
       delay: 0,
       draw,
       end: () => {
