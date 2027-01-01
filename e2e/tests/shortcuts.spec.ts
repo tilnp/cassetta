@@ -337,8 +337,7 @@ for (const [size, viewport] of [
 test.describe("on a touch screen", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("the list says that it needs a keyboard", async ({ page, browserName }) => {
-    test.skip(browserName !== "chromium", "Playwright's touch screen is a mouse to CSS there");
+  test("the list says that it needs a keyboard", async ({ page }) => {
     await page.goto("/about");
     await page.getByRole("button", { name: "Keyboard shortcuts" }).tap();
     await expect(list(page).getByText(/^You need a keyboard for these/)).toBeVisible();

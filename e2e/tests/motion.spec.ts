@@ -193,10 +193,7 @@ for (const [width, height] of [
   });
 }
 
-test("nothing moves with reduced motion or the system's own colors", async ({
-  page,
-  browserName,
-}) => {
+test("nothing moves with reduced motion or the system's own colors", async ({ page }) => {
   const kept = await record(page);
   const still = async () => {
     await settled(page);
@@ -210,7 +207,6 @@ test("nothing moves with reduced motion or the system's own colors", async ({
     { reducedMotion: "reduce", forcedColors: "none" },
     { reducedMotion: "no-preference", forcedColors: "active" },
   ] as const) {
-    if (media.forcedColors === "active" && browserName === "webkit") continue; // it has no such setting
     await page.emulateMedia(media);
     await openOverview(page);
     await still();
