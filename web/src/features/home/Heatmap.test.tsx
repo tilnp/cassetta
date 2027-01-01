@@ -445,13 +445,13 @@ describe("the squares' appearing", () => {
     frames();
     motion();
     show();
-    // Half a gap further than the grid on every side: on a scaled screen its edge is between two pixels.
-    expect(hidden).toEqual([[0, 0, 53 * 14, 7 * 14]]);
+    // Further than the grid on every side, whose edge is between two pixels on a scaled screen.
+    expect(hidden).toEqual([[0, 0, 53 * 14 + 1, 7 * 14 + 1]]);
     expect(document.querySelector("canvas")?.style).toMatchObject({
-      top: "-0.09375rem",
-      left: "1.90625rem",
-      width: "46.375rem",
-      height: "6.125rem",
+      top: "-0.125rem",
+      left: "1.875rem",
+      width: "46.4375rem",
+      height: "6.1875rem",
     });
     expect(drawn).toEqual([]);
     expect(squares()).toHaveLength(371);
@@ -471,8 +471,8 @@ describe("the squares' appearing", () => {
     expect(first?.alpha).toBeCloseTo(0.685, 2);
     expect(first?.size).toBeCloseTo(11 * (0.5 + 0.685 / 2), 1);
     for (const [i, s] of drawn.entries()) {
-      expect(s.x + s.size / 2).toBeCloseTo(Math.floor(i / 7) * 14 + 7);
-      expect(s.y + s.size / 2).toBeCloseTo((i % 7) * 14 + 7);
+      expect(s.x + s.size / 2).toBeCloseTo(Math.floor(i / 7) * 14 + 7.5);
+      expect(s.y + s.size / 2).toBeCloseTo((i % 7) * 14 + 7.5);
       expect(s.alpha).toBeCloseTo(drawn[i - (i % 7)]?.alpha ?? 0); // a week's squares together
     }
     expect(shown).toEqual([]);
@@ -526,6 +526,12 @@ describe("the squares' appearing", () => {
         vi.stubGlobal("devicePixelRatio", 1.5);
       },
     ],
+    [
+      "another size of the root's font",
+      () => {
+        document.documentElement.style.fontSize = "20px";
+      },
+    ],
   ])("is over at once with %s: what it draws has the old one", (_, change) => {
     const { run } = frames();
     motion();
@@ -537,6 +543,8 @@ describe("the squares' appearing", () => {
     change();
     run(116);
     expect(drawn).toEqual([]);
+    // In this very frame: React takes the canvas out after it is painted.
+    expect(shown.at(-1)).toEqual([0, 0, 53 * 14 + 1, 7 * 14 + 1]);
     expect(appearing()).toBe(false);
   });
 
@@ -563,7 +571,7 @@ describe("the squares' appearing", () => {
     frames();
     motion();
     show();
-    expect(hidden).toEqual([[0, 0, 53 * 14 * 3, 7 * 14 * 3]]);
+    expect(hidden).toEqual([[0, 0, (53 * 14 + 1) * 3, (7 * 14 + 1) * 3]]);
   });
 
   it("stops when the page is left", () => {
@@ -576,8 +584,28 @@ describe("the squares' appearing", () => {
     expect(asked()).toBe(0);
   });
 
-  it("is over at once where nothing can be drawn", () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  it("has a square that is almost there on whole pixels, as the page's own", () => {
+    const { run } = frames();
+    motion();
+    show();
+    run(0);
+    run(199.999);
+    const first = drawn[0];
+    expect(first?.size).toBeCloseTo(11, 2);
+    expect(first?.x).toBeCloseTo(2, 2); // the canvas starts 2 px before the grid
+    expect(first?.y).toBeCloseTo(2, 2);
+  });
+
+  it.each([
+    ["gives none", () => null],
+    [
+      "refuses it",
+      () => {
+        throw new Error("blocked");
+      },
+    ],
+  ])("is over at once where the browser %s", (_, getContext) => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(getContext);
     motion();
     show();
     expect(appearing()).toBe(false);

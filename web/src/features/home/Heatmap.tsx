@@ -406,13 +406,7 @@ export function Heatmap({
               ))}
             </div>
             {appearing && (
-              <Appearing
-                days={cells}
-                weeks={weeks}
-                scale={rootPx() / BASE}
-                grid={gridRef}
-                onEnd={showAll}
-              />
+              <Appearing days={cells} weeks={weeks} root={rootPx} grid={gridRef} onEnd={showAll} />
             )}
           </div>
           {/* What the days open, as their descriptions: the names stay the date and the plays. */}
