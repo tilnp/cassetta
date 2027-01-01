@@ -1,6 +1,6 @@
 import { frames, setMotion } from "../test/motion";
 import { resetTab, showTab } from "../test/render";
-import { count } from "./counting";
+import { count, move } from "./counting";
 
 beforeEach(() => {
   setMotion({ count: "900ms" });
@@ -99,4 +99,31 @@ it("is done with the next frame once nothing may move", () => {
   setMotion({ count: "0ms" });
   run(16);
   expect(c.end).toHaveBeenCalledOnce();
+});
+
+it("ends what fails, tells about it, and goes on with the others", () => {
+  const { run, asked } = frames();
+  const told = vi.fn();
+  vi.stubGlobal("reportError", told);
+  const end = vi.fn();
+  const error = new Error("can't draw");
+  started.push(
+    move({
+      length: () => 900,
+      delay: 0,
+      draw: () => {
+        throw error;
+      },
+      end,
+    }),
+  );
+  const c = start(1000);
+  run(0);
+  run(450);
+  expect(end).toHaveBeenCalledOnce();
+  expect(told).toHaveBeenCalledExactlyOnceWith(error);
+  expect(c.drawn).toEqual([875]);
+  run(900);
+  expect(c.end).toHaveBeenCalledOnce();
+  expect(asked()).toBe(0);
 });
