@@ -1,4 +1,5 @@
-export type Motion = "enter" | "card-step" | "count" | "heatmap" | "quick";
+export type Motion =
+  "enter" | "card-step" | "count" | "square" | "square-step" | "square-last" | "quick";
 
 // motionMs is one of the durations in ms. They all stand in styles/index.css (--motion-*), which sets them to 0 where nothing may move (reduced
 // motion, forced colors); 0 also where there is no stylesheet (jsdom), so a test sees the final state unless it sets one.

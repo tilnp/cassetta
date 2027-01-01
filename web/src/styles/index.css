@@ -77,7 +77,9 @@ body {
   --motion-enter: 180ms; /* a modal, a card of Rewind, the custom range: a fade and a short way */
   --motion-card-step: 30ms; /* from one card of Rewind to the next */
   --motion-count: 900ms; /* a number, from 0 to its value */
-  --motion-heatmap: 600ms; /* the heatmap's squares, from the first column to the last */
+  --motion-square: 200ms; /* a square of the heatmap */
+  --motion-square-step: 10ms; /* from one week of the heatmap to the next */
+  --motion-square-last: 400ms; /* the latest start of a square, however many weeks there are */
   --motion-quick: 1000ms; /* another period sooner than this after the last one is there at once */
 }
 
@@ -86,7 +88,9 @@ body {
     --motion-enter: 0ms;
     --motion-card-step: 0ms;
     --motion-count: 0ms;
-    --motion-heatmap: 0ms;
+    --motion-square: 0ms;
+    --motion-square-step: 0ms;
+    --motion-square-last: 0ms;
     --motion-quick: 0ms;
   }
 }
@@ -236,33 +240,6 @@ dialog[open] {
 
 [data-count]::before {
   content: attr(data-count);
-}
-
-/* The heatmap's squares appear from left to right: one cover in the card's color slides off them, so not one of the hundreds of squares has an animation of
-   its own, which a slow phone would feel. Its edge is soft, --edge wide (a column is 0.875 rem), so the columns fade in one after another.
-   For whole columns without a fade: --edge: 0rem and --pace: steps(var(--weeks)). */
-@keyframes uncover {
-  to {
-    transform: translateX(100%);
-  }
-}
-
-[data-heat-cover] {
-  position: absolute;
-  inset: 0 0 0 2rem; /* beside the weekday labels and their gap */
-  overflow: hidden;
-  pointer-events: none;
-}
-
-[data-heat-cover]::before {
-  --edge: 3.5rem;
-  --pace: linear;
-  content: "";
-  position: absolute;
-  /* With the last column's gap: a step of the weeks is then a column. */
-  inset: 0 -0.1875rem 0 calc(-1 * var(--edge));
-  background: linear-gradient(to right, transparent, var(--color-surface) var(--edge));
-  animation: uncover var(--motion-heatmap) var(--pace) forwards;
 }
 
 /* The custom range comes out of the control it is beside, or on a phone below (TimeframePicker.tsx). */

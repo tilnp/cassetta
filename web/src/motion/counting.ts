@@ -1,33 +1,35 @@
 import { motionMs } from "./timing";
 
-interface Counted {
-  value: number;
-  delay: number; // ms before it leaves 0
-  draw: (n: number) => void;
+interface Moving {
+  length: () => number; // ms; read before each frame, 0 once reduced motion is on
+  delay: number; // ms before it leaves the start
+  draw: (t: number) => void; // how much of the length is over: more than 0, less than 1
   end: () => void; // it is there, or may not move any more
 }
 
-const running = new Map<Counted, number | null>(); // since which frame
+const running = new Map<Moving, number | null>(); // since which frame
 let frame = 0;
 
 // Fast first, then slower and slower.
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
 function step(now: number) {
-  const length = motionMs("count"); // read before anything is drawn; 0 once reduced motion is on
-  for (const [c, since] of running) {
+  // All lengths are read before anything is drawn.
+  const lengths = [...running].map(([c, since]) => [c, since, c.length()] as const);
+  for (const [c, since, length] of lengths) {
+    if (!running.has(c)) continue; // stopped by one before it
     if (since === null) running.set(c, now);
     const t = length > 0 ? (now - (since ?? now) - c.delay) / length : 1;
     if (t >= 1) {
       running.delete(c);
       c.end();
-    } else if (t > 0) c.draw(c.value * ease(t));
+    } else if (t > 0) c.draw(t);
   }
   frame = 0;
   follow();
 }
 
-// No frame comes in a hidden tab, so what counts there is done at once.
+// No frame comes in a hidden tab, so what moves there is done at once.
 function hidden() {
   if (document.visibilityState !== "hidden") return;
   const all = [...running.keys()];
@@ -36,7 +38,7 @@ function hidden() {
   for (const c of all) c.end();
 }
 
-// follow asks for the next frame while something counts, and for nothing otherwise.
+// follow asks for the next frame while something moves, and for nothing otherwise.
 function follow() {
   if (running.size > 0) {
     frame ||= requestAnimationFrame(step);
@@ -48,12 +50,27 @@ function follow() {
   }
 }
 
-// count takes a number from 0 to its value (--motion-count), all numbers of the page in the same frames. It returns what stops it.
-export function count(counted: Counted): () => void {
-  running.set(counted, null);
+// move draws something frame by frame, everything of the page in the same frames. It returns what stops it.
+export function move(moving: Moving): () => void {
+  running.set(moving, null);
   follow();
   return () => {
-    running.delete(counted);
+    running.delete(moving);
     follow();
   };
+}
+
+// count takes a number from 0 to its value (--motion-count).
+export function count({
+  value,
+  draw,
+  ...rest
+}: Omit<Moving, "length" | "draw"> & { value: number; draw: (n: number) => void }): () => void {
+  return move({
+    ...rest,
+    length: () => motionMs("count"),
+    draw: (t) => {
+      draw(value * ease(t));
+    },
+  });
 }

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { setMotion } from "../../test/motion";
+import { frames, setMotion } from "../../test/motion";
 import { periodOf } from "../rewind/periods";
 import { Heatmap, HeatmapSkeleton, levels, weeksFor } from "./Heatmap";
 
@@ -393,64 +393,177 @@ describe("Heatmap", () => {
   });
 });
 
-// docs/design.md (Motion): the squares appear from left to right under a cover that slides off, once.
+// docs/design.md (Motion): each square fades in and grows, week after week, once.
 describe("the squares' appearing", () => {
-  const cover = () => document.querySelector("[data-heat-cover]");
-  // jsdom has no AnimationEvent, so React listens for the prefixed name.
-  const ends = () => {
-    const c = cover();
-    if (c) fireEvent(c, new Event("webkitAnimationEnd", { bubbles: true }));
-  };
+  const appearing = () => document.querySelector("canvas") !== null;
+  const squares = () => screen.getAllByRole("gridcell");
   const show = () => render(<Heatmap days={days} today={TODAY} />);
+  const motion = () => {
+    setMotion({ square: "200ms", "square-step": "10ms", "square-last": "400ms" });
+  };
+  // What is drawn: jsdom has no canvas. A square is its place, its size and how much of it is there.
+  interface Square {
+    x: number;
+    y: number;
+    size: number;
+    alpha: number;
+  }
+  let drawn: Square[] = [];
+  let shown: number[][] = []; // the parts where the page's own squares are seen
+  let hidden: number[][] = [];
+  beforeEach(() => {
+    drawn = [];
+    shown = [];
+    hidden = [];
+    const context = {
+      globalAlpha: 1,
+      fillStyle: "",
+      fillRect: (...r: number[]) => hidden.push(r),
+      clearRect: (...r: number[]) => shown.push(r),
+      beginPath: () => {},
+      roundRect: (x: number, y: number, size: number) =>
+        drawn.push({ x, y, size, alpha: context.globalAlpha }),
+      fill: () => {},
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context as unknown as GPUCanvasContext,
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("doesn't happen without motion, or in the skeleton", () => {
     show();
-    expect(cover()).toBeNull();
-    setMotion({ heatmap: "600ms" });
+    expect(appearing()).toBe(false);
+    motion();
     render(<HeatmapSkeleton />);
-    expect(cover()).toBeNull();
+    expect(appearing()).toBe(false);
   });
 
-  it("covers squares that are all there, for the eye only, and knows their columns", () => {
-    setMotion({ heatmap: "600ms" });
+  it("hides the squares before the first paint, all of them in the page", () => {
+    frames();
+    motion();
     show();
-    expect(cover()).toHaveAttribute("aria-hidden", "true");
-    expect(cover()).toHaveStyle({ "--weeks": "53" });
-    expect(screen.getAllByRole("gridcell")).toHaveLength(371);
-    expect(grid().contains(cover())).toBe(false);
+    // Half a gap further than the grid on every side: on a scaled screen its edge is between two pixels.
+    expect(hidden).toEqual([[0, 0, 53 * 14, 7 * 14]]);
+    expect(document.querySelector("canvas")?.style).toMatchObject({
+      top: "-0.09375rem",
+      left: "1.90625rem",
+      width: "46.375rem",
+      height: "6.125rem",
+    });
+    expect(drawn).toEqual([]);
+    expect(squares()).toHaveLength(371);
+    expect(document.querySelector("canvas")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("happens once: not for days read again, a new day or a new width", () => {
-    setMotion({ heatmap: "600ms" });
+  it("lets each square fade in and grow around its center, a week 10 ms after the one before", () => {
+    const { run } = frames();
+    motion();
+    show();
+    run(0);
+    drawn = [];
+    run(100);
+    // The weeks 0 to 9 have started; the first is half way, with ease-out.
+    expect(drawn).toHaveLength(70);
+    const [first] = drawn;
+    expect(first?.alpha).toBeCloseTo(0.685, 2);
+    expect(first?.size).toBeCloseTo(11 * (0.5 + 0.685 / 2), 1);
+    for (const [i, s] of drawn.entries()) {
+      expect(s.x + s.size / 2).toBeCloseTo(Math.floor(i / 7) * 14 + 7);
+      expect(s.y + s.size / 2).toBeCloseTo((i % 7) * 14 + 7);
+      expect(s.alpha).toBeCloseTo(drawn[i - (i % 7)]?.alpha ?? 0); // a week's squares together
+    }
+    expect(shown).toEqual([]);
+    run(200);
+    expect(shown.map(([x]) => x)).toEqual([0]); // the first week is there: the page's own squares
+  });
+
+  it("lets every week from the 41st on start at 400 ms, and is over after 600 ms", () => {
+    const { run, asked } = frames();
+    motion();
+    show();
+    run(0);
+    run(400);
+    drawn = [];
+    run(500);
+    const at = (week: number) => drawn.find((s) => Math.floor(s.x / 14) === week)?.alpha;
+    expect(at(39)).toBeGreaterThan(at(40) ?? 1);
+    expect(at(52)).toBeCloseTo(at(40) ?? 0);
+    run(599);
+    expect(appearing()).toBe(true);
+    run(600);
+    expect(appearing()).toBe(false);
+    expect(asked()).toBe(0);
+  });
+
+  it("happens once: not for days read again, which don't stop it either", () => {
+    const { run } = frames();
+    motion();
     const { rerender } = show();
-    ends();
-    expect(cover()).toBeNull();
+    run(0);
+    run(300);
     rerender(<Heatmap days={[...days]} today={TODAY} />);
+    expect(appearing()).toBe(true);
+    run(600);
+    expect(appearing()).toBe(false);
+    rerender(<Heatmap days={[...days]} today={TODAY} />);
+    expect(appearing()).toBe(false);
+  });
+
+  it("is over at once where nothing can be drawn", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    motion();
+    show();
+    expect(appearing()).toBe(false);
+  });
+
+  it("ends with a new day or a new width, whose squares are there at once", () => {
+    motion();
+    const { rerender, unmount } = show();
     rerender(<Heatmap days={days} today="2026-12-14" />);
+    expect(appearing()).toBe(false);
+    unmount();
+    let resized = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(f: () => void) {
+          resized = f;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    show();
+    expect(appearing()).toBe(true);
     const restore = width(32 + 22 * 14 - 3);
     try {
-      fireEvent(window, new Event("resize"));
-      rerender(<Heatmap days={days} today="2026-12-15" />);
-      expect(cover()).toBeNull();
+      act(() => {
+        resized();
+      });
+      expect(squares()).toHaveLength(22 * 7);
+      expect(appearing()).toBe(false);
     } finally {
       restore();
     }
   });
 
   it("is over with the focus or a press, not with a pointer that passes", () => {
-    setMotion({ heatmap: "600ms" });
+    motion();
     const { unmount } = show();
-    fireEvent.mouseEnter(screen.getAllByRole("gridcell")[3] as HTMLElement);
+    fireEvent.mouseEnter(squares()[3] as HTMLElement);
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
-    expect(cover()).not.toBeNull();
+    expect(appearing()).toBe(true);
     act(() => {
       grid().focus();
     });
-    expect(cover()).toBeNull();
+    expect(appearing()).toBe(false);
     unmount();
     show();
-    fireEvent.pointerDown(screen.getAllByRole("gridcell")[3] as HTMLElement);
-    expect(cover()).toBeNull();
+    fireEvent.pointerDown(squares()[3] as HTMLElement);
+    expect(appearing()).toBe(false);
   });
 });
 

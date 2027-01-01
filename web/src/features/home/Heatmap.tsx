@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type RefObject,
 } from "react";
@@ -17,6 +16,7 @@ import { formatCount } from "../../format";
 import { moves } from "../../motion/timing";
 import { formatDay } from "../../timeframes";
 import { periodTitle, type Period } from "../rewind/periods";
+import { Appearing } from "./Appearing";
 
 // FALLBACK_WEEKS is a year, shown until the card's width is known (and where nothing is laid out, as in jsdom).
 const FALLBACK_WEEKS = 53;
@@ -46,24 +46,28 @@ export function weeksFor(width: number, remPx = BASE): number {
 }
 
 // useWeeks measures the element (the card's content, as wide as the card whatever it holds) before the first paint
-// and again whenever it resizes, and gives the weeks that fit it.
-function useWeeks(ref: RefObject<HTMLDivElement | null>): number {
-  const [weeks, setWeeks] = useState(FALLBACK_WEEKS);
+// and again whenever it resizes, and gives the weeks that fit it; resized: no longer those of the first paint.
+function useWeeks(ref: RefObject<HTMLDivElement | null>): { weeks: number; resized: boolean } {
+  const [fit, setFit] = useState({ weeks: FALLBACK_WEEKS, resized: false });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
-      if (el.clientWidth > 0) setWeeks(weeksFor(el.clientWidth, rootPx()));
+    const measure = (resized: boolean) => {
+      if (el.clientWidth === 0) return;
+      const weeks = weeksFor(el.clientWidth, rootPx());
+      setFit((was) => (was.weeks === weeks ? was : { weeks, resized }));
     };
-    measure();
+    measure(false);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      measure(true);
+    });
     observer.observe(el);
     return () => {
       observer.disconnect();
     };
   }, [ref]);
-  return weeks;
+  return fit;
 }
 
 const LEVEL_CLASS = ["bg-heat-0", "bg-heat-1", "bg-heat-2", "bg-heat-3", "bg-heat-4"];
@@ -245,7 +249,7 @@ export function Heatmap({
   info?: string | undefined;
 }) {
   const measured = useRef<HTMLDivElement>(null);
-  const weeks = useWeeks(measured);
+  const { weeks, resized } = useWeeks(measured);
   const cells = useMemo(() => layout(days, today, weeks), [days, today, weeks]);
   const [active, setActive] = useState(cells.length - 1);
   // A new today (the viewer refetched past midnight) or a new width moves the grid: the active day starts again at
@@ -259,10 +263,12 @@ export function Heatmap({
   const [hovered, setHovered] = useState<number | null>(null);
   // dismissed: Esc closed the tooltip; the next move, hover, tap or focus brings it back.
   const [dismissed, setDismissed] = useState(false);
-  // covered: the squares are appearing, from left to right (docs/design.md, Motion). All of them are there; what takes the cover off early shows a day.
-  const [covered, setCovered] = useState(() => moves("heatmap"));
-  const uncover = () => {
-    setCovered(false);
+  // moving: the squares appear, week after week (docs/design.md, Motion), once: those of a new day or a new width are there at once.
+  const [moving, setMoving] = useState(() => moves("square"));
+  const [firstToday] = useState(today);
+  const appearing = moving && !resized && today === firstToday;
+  const showAll = () => {
+    setMoving(false);
   };
   const id = useId();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -343,7 +349,7 @@ export function Heatmap({
               onKeyDown={onKeyDown}
               onPointerDown={(e) => {
                 touch.current = e.pointerType === "touch";
-                uncover();
+                showAll();
               }}
               onClick={(e) => {
                 const i = cells.findIndex((_, i) => cellId(i) === (e.target as Element).id);
@@ -354,7 +360,7 @@ export function Heatmap({
               onFocus={() => {
                 setFocused(true);
                 setDismissed(false);
-                uncover();
+                showAll();
               }}
               onBlur={() => {
                 tapped.current = null;
@@ -399,12 +405,13 @@ export function Heatmap({
                 </div>
               ))}
             </div>
-            {covered && (
-              <div
-                aria-hidden="true"
-                data-heat-cover
-                style={{ "--weeks": weeks } as CSSProperties}
-                onAnimationEnd={uncover}
+            {appearing && (
+              <Appearing
+                days={cells}
+                weeks={weeks}
+                scale={rootPx() / BASE}
+                grid={gridRef}
+                onEnd={showAll}
               />
             )}
           </div>
@@ -429,7 +436,7 @@ export function Heatmap({
 export function HeatmapSkeleton() {
   const id = useId();
   const measured = useRef<HTMLDivElement>(null);
-  const weeks = useWeeks(measured);
+  const { weeks } = useWeeks(measured);
   return (
     <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap" dense>
       <div ref={measured} className="@container">
