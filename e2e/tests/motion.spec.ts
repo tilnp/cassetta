@@ -418,6 +418,10 @@ for (const [width, name] of [
     await page.getByLabel("From", { exact: true }).fill("2023-11-01"); // at once
     await page.getByLabel("To", { exact: true }).fill("2023-11-30");
     await expect.poll(slides).toEqual([name]);
+    await expect(page.locator("[data-slide-in]")).toHaveCount(0);
+    await page.setViewportSize({ width: width === 390 ? 800 : 700, height: 900 }); // across the width where the fields move to the control's side
+    await settled(page);
+    expect(await slides()).toEqual([name]);
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/from=2023-11-01&to=2023-11-30/);
     await settled(page);

@@ -334,6 +334,14 @@ describe("the custom range's entrance", () => {
     expect(form()).not.toHaveAttribute("data-slide-in");
   });
 
+  it("is over once the fields are in: another width would start it again", async () => {
+    renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);
+    await custom();
+    // jsdom has no AnimationEvent, so React listens for the prefixed name.
+    fireEvent(form(), new Event("webkitAnimationEnd", { bubbles: true }));
+    expect(form()).not.toHaveAttribute("data-slide-in");
+  });
+
   it("isn't there without motion", async () => {
     setMotion({ enter: "0ms" });
     renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);

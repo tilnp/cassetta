@@ -77,6 +77,8 @@ function CustomRow({
     go({ kind: "custom", ...(wholeMonths ? monthRange(from, to) : { from, to }) });
   }
 
+  // Its animation has another name from 768 px, so a width across that would start it again.
+  const [slid, setSlid] = useState(false);
   const type = wholeMonths ? "month" : "date";
   const invalid = error ? ({ "aria-invalid": true, "aria-describedby": errorId } as const) : {};
   const suffix = wholeMonths ? " month" : "";
@@ -86,7 +88,10 @@ function CustomRow({
       <form
         onSubmit={submit}
         aria-label="Custom range"
-        data-slide-in={slides || undefined}
+        data-slide-in={(slides && !slid) || undefined}
+        onAnimationEnd={() => {
+          setSlid(true);
+        }}
         className="flex w-full flex-wrap items-end gap-2 md:w-auto md:flex-nowrap md:items-center"
       >
         <div className={FIELD}>
