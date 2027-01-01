@@ -178,6 +178,11 @@ export async function expectAccessible(
 ): Promise<void> {
   for (const colorScheme of schemes) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    // What had begun before goes on, such as a tooltip's fade: axe would measure it halfway.
+    await page.evaluate(() => {
+      for (const a of document.getAnimations())
+        if (a.effect?.getTiming().iterations !== Infinity) a.finish();
+    });
     expect((await violations(page)).map((v) => `${colorScheme}: ${v}`)).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: null }); // at once too: a second run may follow right away
