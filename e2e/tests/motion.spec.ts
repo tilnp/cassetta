@@ -450,7 +450,8 @@ test.describe("the heatmap's canvas", () => {
       };
       const { width, height } = el as HTMLCanvasElement;
       const box = el.getBoundingClientRect();
-      const weeks = Math.round(box.width / (box.height / 7));
+      const unit = height / (7 * 14 + 1); // the canvas is a px more than its 14 px cells
+
       const cells = [...document.querySelectorAll<HTMLElement>("[role=row]")].map((row) => [
         ...row.querySelectorAll<HTMLElement>("[role=gridcell]"),
       ]);
@@ -459,8 +460,8 @@ test.describe("the heatmap's canvas", () => {
           week: x,
           is: [
             ...c.getImageData(
-              Math.floor(((x + 0.5) * width) / weeks),
-              Math.floor(((y + 0.5) * height) / 7),
+              Math.floor((x * 14 + 7.5) * unit),
+              Math.floor((y * 14 + 7.5) * unit),
               1,
               1,
             ).data,

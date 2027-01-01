@@ -7,10 +7,20 @@ import { motionMs } from "../../motion/timing";
 const SQUARE = 11;
 const CELL = 14;
 const CORNER = 2;
-const EDGE = (CELL - SQUARE) / 2; // the canvas reaches half a gap further than the grid, whose edge can be between two pixels
+const EDGE = 2; // the canvas reaches further than the grid, whose edge can be between two pixels; whole px, so a square is as sharp as the page's
+const MORE = 2 * EDGE - (CELL - SQUARE); // so the canvas is this much more than its cells
 const LEFT = 32; // the weekday labels and their gap
 
 const rem = (px: number) => `${String(px / 16)}rem`;
+
+// context is what a canvas is drawn with; an extension against tracking may give none, or refuse it with an error.
+function context(canvas: HTMLCanvasElement) {
+  try {
+    return canvas.getContext("2d");
+  } catch {
+    return null;
+  }
+}
 
 // easeOut is the stylesheet's ease-out, cubic-bezier(0, 0, 0.58, 1).
 function easeOut(x: number): number {
@@ -30,13 +40,13 @@ function easeOut(x: number): number {
 export function Appearing({
   days,
   weeks,
-  scale,
+  root,
   grid,
   onEnd,
 }: {
   days: readonly { week: number; weekday: number; level: number }[];
   weeks: number;
-  scale: number; // the root's font size to the default one
+  root: () => number; // the root's font size, in px
   grid: RefObject<HTMLElement | null>;
   onEnd: () => void;
 }) {
@@ -47,14 +57,15 @@ export function Appearing({
   });
   useLayoutEffect(() => {
     const canvas = ref.current;
-    const c = canvas?.getContext("2d");
+    const c = canvas && context(canvas);
     if (!canvas || !c) {
       latest.current.onEnd();
       return;
     }
-    const unit = scale * devicePixelRatio;
-    canvas.width = Math.ceil(weeks * CELL * unit);
-    canvas.height = Math.ceil(7 * CELL * unit);
+    const pixels = () => (root() / 16) * devicePixelRatio;
+    const unit = pixels();
+    canvas.width = Math.ceil((weeks * CELL + MORE) * unit);
+    canvas.height = Math.ceil((7 * CELL + MORE) * unit);
     const card = getComputedStyle(canvas).color;
     // The levels' colors, as the squares that are there have them.
     const look = () =>
@@ -68,7 +79,7 @@ export function Appearing({
       const now = look();
       const other = now.some((color, i) => color && colors[i] && color !== colors[i]);
       colors = now;
-      return other || getComputedStyle(canvas).color !== card || scale * devicePixelRatio !== unit;
+      return other || getComputedStyle(canvas).color !== card || pixels() !== unit;
     };
     c.fillStyle = card;
     c.fillRect(0, 0, canvas.width, canvas.height);
@@ -97,7 +108,7 @@ export function Appearing({
         const g = grown[d.week];
         if (g === undefined) continue;
         const size = SQUARE * (0.5 + g / 2) * unit;
-        const place = (i: number) => (i + 0.5) * CELL * unit - size / 2;
+        const place = (i: number) => (i * CELL + EDGE + SQUARE / 2) * unit - size / 2;
         c.globalAlpha = g;
         c.fillStyle = colors[d.level] ?? card;
         c.beginPath();
@@ -111,9 +122,10 @@ export function Appearing({
       draw,
       end: () => {
         latest.current.onEnd();
+        c.clearRect(0, 0, canvas.width, canvas.height); // this frame is painted before React takes the canvas out
       },
     });
-  }, [weeks, scale, grid]);
+  }, [weeks, root, grid]);
   return (
     <canvas
       ref={ref}
@@ -122,8 +134,8 @@ export function Appearing({
       style={{
         top: rem(-EDGE),
         left: rem(LEFT - EDGE),
-        width: rem(weeks * CELL),
-        height: rem(7 * CELL),
+        width: rem(weeks * CELL + MORE),
+        height: rem(7 * CELL + MORE),
       }}
     />
   );
