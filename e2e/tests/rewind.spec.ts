@@ -13,50 +13,18 @@ import {
   signIn,
   skeletonGeometry,
 } from "./helpers";
-import { loud, periods, year } from "./rewind-year";
+import { loud, opened, openYear, periods, year } from "./rewind-year";
 
 type Schemas = components["schemas"];
 
 // Rewind (docs/design.md, ADR-0033/0034). The imported export has 3 listens of "E2E Artist" on Tuesday 14 November 2023, so 2023,
 // November 2023 and week 46 have cards.
 
-async function opened(page: Page, title: string) {
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(page.locator("[data-entrance]")).toBeVisible();
-}
-
 // entrances are the names of the cards' animations.
 const entrances = (page: Page) =>
   page
     .locator("[data-entrance] > *")
     .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).animationName));
-
-const PICTURE = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  "base64",
-);
-
-// openYear opens the made-up 2025 with every card (rewind-year.ts) as the admin, or another answer in its place.
-async function openYear(page: Page, answer = year) {
-  await signIn(page);
-  await page.route("**/api/rewind", (route) => route.fulfill({ json: periods }));
-  await page.route("**/api/rewind/*", (route) => route.fulfill({ json: answer }));
-  // On the year's last day, so its December isn't over: the longest a chart's labels get.
-  await page.route("**/api/viewer", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: { ...((await response.json()) as object), today: "2025-12-31" },
-    });
-  });
-  await page.route("**/api/art/**", (route) =>
-    route.fulfill({ contentType: "image/png", body: PICTURE }),
-  );
-  await page.goto("/rewind/2025");
-  await opened(page, "2025");
-  if (answer.breakdown)
-    await expect(page.getByRole("option", { name: /2025 so far/ })).toBeAttached();
-}
 
 // only is an answer with some of its cards.
 const only = (answer: Schemas["Rewind"], cards: readonly string[]) =>

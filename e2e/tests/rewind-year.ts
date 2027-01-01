@@ -1,4 +1,7 @@
+import { expect, type Page } from "@playwright/test";
+
 import type { components } from "../../web/src/api/schema";
+import { signIn } from "./helpers";
 
 // A made-up 2025 with every card Rewind has, for its layout: the imported export's three listens give only a few. Every third name
 // is far too long for its place. No name has a digit: a digit is a figure, and a figure is never cut (cut.ts).
@@ -220,3 +223,35 @@ export const periods: Schemas["RewindPeriods"] = {
     },
   ],
 };
+
+export async function opened(page: Page, title: string) {
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.locator("[data-entrance]")).toBeVisible();
+}
+
+const PICTURE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+// openYear opens the made-up 2025 with every card as the admin, or another answer in its place.
+export async function openYear(page: Page, answer = year) {
+  await signIn(page);
+  await page.route("**/api/rewind", (route) => route.fulfill({ json: periods }));
+  await page.route("**/api/rewind/*", (route) => route.fulfill({ json: answer }));
+  // On the year's last day, so its December isn't over: the longest a chart's labels get.
+  await page.route("**/api/viewer", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...((await response.json()) as object), today: "2025-12-31" },
+    });
+  });
+  await page.route("**/api/art/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: PICTURE }),
+  );
+  await page.goto("/rewind/2025");
+  await opened(page, "2025");
+  if (answer.breakdown)
+    await expect(page.getByRole("option", { name: /2025 so far/ })).toBeAttached();
+}
