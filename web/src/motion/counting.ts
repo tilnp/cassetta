@@ -19,11 +19,17 @@ function step(now: number) {
   for (const [c, since, length] of lengths) {
     if (!running.has(c)) continue; // stopped by one before it
     if (since === null) running.set(c, now);
-    const t = length > 0 ? (now - (since ?? now) - c.delay) / length : 1;
+    let t = length > 0 ? (now - (since ?? now) - c.delay) / length : 1;
+    try {
+      if (t > 0 && t < 1) c.draw(t);
+    } catch (e) {
+      t = 1; // what is under it is complete, and the others go on
+      reportError(e);
+    }
     if (t >= 1) {
       running.delete(c);
       c.end();
-    } else if (t > 0) c.draw(t);
+    }
   }
   frame = 0;
   follow();
