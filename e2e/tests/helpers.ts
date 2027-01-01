@@ -153,12 +153,8 @@ export function expectSameGeometry(got: {
   }
 }
 
-// expectAccessible runs axe on the page as it is, in the light and the dark color scheme (ADR-0005: WCAG AA). Reduced
-// motion makes the scheme switch instant: axe would otherwise measure colors halfway through their transition.
-export async function expectAccessible(
-  page: Page,
-  schemes: readonly ("light" | "dark")[] = ["light", "dark"],
-): Promise<void> {
+// violations runs axe on the page as it is at this moment.
+export async function violations(page: Page): Promise<string[]> {
   const { default: AxeBuilder } = await import("@axe-core/playwright");
   // Playwright's Firefox (1572) crashes, at once or a moment later, when a script reads the element references of ARIA
   // attributes, such as ariaLabelledByElements, on some pages (the setup page always). axe reads them; without them it uses
@@ -167,15 +163,22 @@ export async function expectAccessible(
     for (const name of Object.getOwnPropertyNames(Element.prototype))
       if (/^aria[A-Za-z]+Elements?$/.test(name)) Reflect.deleteProperty(Element.prototype, name);
   });
+  const result = await new AxeBuilder({ page }).analyze();
+  return result.violations.map(
+    (v) =>
+      `${v.id} (${v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary ?? ""}`).join(", ")})`,
+  );
+}
+
+// expectAccessible runs axe on the page as it is, in the light and the dark color scheme (ADR-0005: WCAG AA). Reduced
+// motion makes the scheme switch instant: axe would otherwise measure colors halfway through their transition.
+export async function expectAccessible(
+  page: Page,
+  schemes: readonly ("light" | "dark")[] = ["light", "dark"],
+): Promise<void> {
   for (const colorScheme of schemes) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    const result = await new AxeBuilder({ page }).analyze();
-    expect(
-      result.violations.map(
-        (v) =>
-          `${colorScheme}: ${v.id} (${v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary ?? ""}`).join(", ")})`,
-      ),
-    ).toEqual([]);
+    expect((await violations(page)).map((v) => `${colorScheme}: ${v}`)).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: null }); // at once too: a second run may follow right away
   await page.emulateMedia({ reducedMotion: null });

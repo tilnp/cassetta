@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { artistsOf, fakeArtists, fakeReleases, fakeTracks } from "./charts";
+import { artistsOf, fakeArtists, fakeReleases, fakeTracks, loud } from "./charts";
 import { cutOff } from "./cut";
 import { LAYOUT, test } from "./fixtures";
 import {
@@ -943,45 +943,6 @@ test.describe("the heatmap's tooltip", () => {
     );
   });
 });
-
-// loud answers the overview with the largest numbers a long history can have, every third name far too long for its place.
-async function loud(page: Page) {
-  const timeframe = { kind: "all-time", first: null, last: null };
-  const name = (what: string, i: number) =>
-    `${what} ${String.fromCharCode(64 + i)}${i % 3 === 1 ? " and the Orchestra of Everything That Never Fits" : ""}`;
-  const entries = Array.from({ length: 25 }, (_, i) => {
-    const artist = { id: i + 1, name: name("Artist", i + 1) };
-    return { rank: i + 1, id: i + 1, plays: 1_234_567, durationMs: 0, artist };
-  });
-  const artists = entries.map(({ artist, ...e }) => ({ ...e, name: artist.name }));
-  const releases = entries.map((e) => ({ ...e, name: name("Album", e.id), compilation: false }));
-  const tracks = entries.map((e) => ({ ...e, name: name("Track", e.id), credit: [e.artist] }));
-  const answers: Record<string, (limit: number) => object> = {
-    totals: () => ({
-      plays: 1_234_567,
-      durationMs: 207_407_340_000, // 3,456,789 minutes
-      artists: 123_456,
-      releases: 234_567,
-      tracks: 345_678,
-    }),
-    streaks: () => ({
-      longest: { days: 1234, first: "2022-09-28", last: "2026-02-12" },
-      current: { days: 1234, first: "2022-09-28", last: "2026-02-12" },
-      activeDays: 7300,
-      averageDailyPlays: 1234.5,
-    }),
-    "top-artists": (limit) => ({ total: 60, artists: artists.slice(0, limit) }),
-    "top-releases": (limit) => ({ total: 60, releases: releases.slice(0, limit) }),
-    "top-tracks": (limit) => ({ total: 60, tracks: tracks.slice(0, limit) }),
-  };
-  await page.route(/\/api\/stats\//, async (route) => {
-    const url = new URL(route.request().url());
-    const answer = answers[url.pathname.split("/").at(-1) ?? ""];
-    if (!answer) return route.continue();
-    const limit = Number(url.searchParams.get("limit") ?? "10");
-    await route.fulfill({ json: { timeframe, ...answer(limit) } });
-  });
-}
 
 // docs/design.md (Long names): a name may be shortened, a figure, a date or a heading never, whatever the system's font.
 for (const [from, to] of [
