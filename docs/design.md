@@ -207,8 +207,20 @@ Other tokens:
 - **Spacing:** a 4 px base; the scale is 4, 8, 12, 16, 20, 24, 32, 48, 64. Cards pad 20 px (16 px on phones); grid
   gaps are 24 px (16 px on phones); stacked form fields are 16 px apart.
 - **Elevation:** `shadow-float` (0 12 32 / 24 % black, 0 2 6 / 12 %) only on modals, popovers and tooltips.
-- **Motion:** 120 ms ease-out for hover and toggles, 180 ms for modals and sheets (fade + 8 px rise); none under
-  reduced motion.
+- **Motion:** 120 ms ease-out for hover and toggles, 180 ms for modals and sheets (fade + 8 px rise). Four things move by themselves (owner, #40):
+
+  | What | How | How long |
+  |---|---|---|
+  | The overview's all-time numbers | count up from 0 together, fast first | 900 ms |
+  | Rewind's large figures (16 in a full year) | the same, each starting with its card | 900 ms |
+  | The heatmap's squares | each fades in and grows from half its size around its centre, ease-out; a week starts 10 ms after the one before, at most 400 ms late, its seven days together | 200 ms a square |
+  | The custom range, when it is chosen | slides 16 px out of the control, or 8 px down on a phone, and fades in | 180 ms |
+
+  - **When:** each time the page or a period is opened, however fast one switches. Not when it is read again, with the window's focus, a new day or a new size, and not with another time frame.
+  - **Never in the way:** nothing changes its place, and everything can be used at once. A press or the focus shows all squares; another unit of the listening time is there at once.
+  - **The text is always the final one,** for screen readers, a copy and the browser's search. What is in between is only painted. Words, lists, changes, ranks and dates don't count.
+  - **None of it** under reduced motion, with the system's forced colours or in a hidden tab: the final state is there at once.
+  - **How long** each takes is a `--motion-*` token in `web/src/styles/index.css`, and nowhere else (a test checks that).
 
 ## Typography
 
@@ -596,7 +608,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     names the busiest bar until another is pointed at, tapped or reached with the arrow keys ("March 2025 · 1,234 plays · Good Life · OneRepublic"). One tab stop. A bar
     whose month or year isn't over has "so far" under its label and in its name (owner, 2026-12-26).
   - **A track and its artist on one line** are separated by a dot, as are the plays: a comma reads like a second artist (owner, 2026-12-26).
-  - **Entrance:** the cards rise in one after another, 30 ms apart, when a period opens; not when it is read again or a card changes its place, and not under reduced motion.
+  - **Entrance:** the cards rise in one after another, 30 ms apart, when a period opens, and the large figures count up (Motion, above); not when it is read again or a card changes its place, and not under reduced motion.
   - **States:** the skeleton is the header and the first cards' places. "No listens in March 2025" leads to the nearest periods with some. An upcoming period says when it opens
     ("December's Rewind is available on 1 January."). A guest gets one text for whatever they may not open ("This Rewind isn't available").
 - **Info button** (`InfoButton`): a 16 px "i" in a circle, `muted`, 24 px to press. Its popover (`surface`, border,
@@ -723,4 +735,4 @@ three columns for top lists). Touch targets are at least 40 px on coarse pointer
 - Focus is always visible (2 px `focus` ring, 2 px offset); modals trap focus and return it.
 - Colour is never the only signal: status labels carry text and an icon; the heatmap carries numbers in its
   tooltip.
-- Reduced motion turns off every transition and the skeleton pulse.
+- Reduced motion turns off every transition, the skeleton pulse and all that moves by itself (Motion, above).

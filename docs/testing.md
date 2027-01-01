@@ -106,6 +106,9 @@ theme is in the browser, which each test has for itself (`tests/theme.spec.ts`).
 A test that presses a keyboard shortcut waits for `shortcuts(page)` first: until the page knows whether they are on, no key does anything. `pressShortcut` takes the key from the registry. As the admin, don't
 press an arrow key on a theme's radio button: the browser chooses the next theme, for every page on the shared server.
 
+A test doesn't wait for what moves by itself (`docs/design.md`, Motion): the page's texts and places are final from the start. jsdom has no stylesheet, so nothing moves in the unit tests unless one calls `setMotion` (`web/src/test/motion.ts`), and
+`frames()` there draws one frame at a time. In the browser, `tests/motion.spec.ts` checks every frame, or makes the animation so slow that it is still on.
+
 A test that holds back a page's Back (`tests/unsaved.spec.ts`) calls `history.back()` in the page, because `page.goBack` waits for a page that never comes. Playwright's WebKit never reports that a tab closed with
 `runBeforeUnload` is gone, on any page, so there the test only checks that nothing was asked.
 
