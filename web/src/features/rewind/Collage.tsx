@@ -66,7 +66,7 @@ function Grid({
   children,
 }: {
   ids: readonly CardId[];
-  entrance?: "in" | "done";
+  entrance?: boolean;
   children: (tile: Tile, room: Room) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -74,14 +74,14 @@ function Grid({
   const key = ids.join();
   // Once the last card is in, the entrance is over: a card that changes its place later (another width, one more card) is put into
   // the page anew, which would start its animation again.
-  const [entered, setEntered] = useState(entrance !== "in");
+  const [entered, setEntered] = useState(!entrance);
   const tiles = useMemo(() => pack(key.split(",") as CardId[], columns), [key, columns]);
   return (
     // The tiles' order is the one they are read in; the browser puts each where pack did (pack.test.ts).
     <div
       ref={ref}
       data-collage={columns}
-      data-entrance={entrance && (entered ? "done" : "in")}
+      data-entrance={entrance ? (entered ? "done" : "in") : undefined}
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget.lastElementChild) setEntered(true);
       }}
@@ -113,11 +113,10 @@ function Grid({
   );
 }
 
-// Collage lays the cards out without holes (pack), each at the size it gets; one that is absent leaves none. They come in one after another, or
-// without an entrance are all there at once.
-export function Collage({ cards, entrance = true }: { cards: Cards; entrance?: boolean }) {
+// Collage lays the cards out without holes (pack), each at the size it gets; one that is absent leaves none. They come in one after another.
+export function Collage({ cards }: { cards: Cards }) {
   return (
-    <Grid ids={CARDS.filter((id) => cards[id])} entrance={entrance ? "in" : "done"}>
+    <Grid ids={CARDS.filter((id) => cards[id])} entrance>
       {(tile, room) => cards[tile.id]?.(room)}
     </Grid>
   );

@@ -28,7 +28,6 @@ it("has each duration once, and 0 for each where nothing may move", () => {
     "square",
     "square-step",
     "square-last",
-    "quick",
   ]);
   expect(without).toEqual(usual.map(([name]) => [name, "0ms"]));
 });
