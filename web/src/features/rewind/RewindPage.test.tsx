@@ -165,45 +165,113 @@ describe("the cards' entrance", () => {
   });
 });
 
-describe("quick steps through the periods", () => {
-  // A row of periods, each opened at a time in ms, and what the last one is like.
-  async function steps(...opened: [at: number, title: string][]) {
-    setMotion({ count: "900ms", quick: "1000ms" });
-    let ms = 0;
-    vi.spyOn(performance, "now").mockImplementation(() => ms);
+describe("another period while the numbers count", () => {
+  const PLAYS: Record<string, number> = { "2025": 1234, "2024": 987, "2025-12": 88 };
+  const numbers = () => screen.findByRole("region", { name: "In numbers" });
+  const drawn = () => [...document.querySelectorAll("[data-count]")];
+  const between = (all: Element[]) => all.map((e) => e.getAttribute("data-count"));
+  const final = (title: string, plays: number) =>
+    waitFor(async () => {
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+      expect(await numbers()).toHaveTextContent(plays.toLocaleString("en"));
+    });
+  const comesIn = () =>
+    document.querySelector("[data-entrance]")?.getAttribute("data-entrance") === "in";
+  const step = (name: RegExp) => userEvent.click(screen.getByRole("link", { name }));
+
+  beforeEach(() => {
+    setMotion({ count: "900ms", "card-step": "30ms" });
+    server.use(
+      http.get("/api/rewind/:period", ({ params }) => {
+        const own = rewind();
+        return HttpResponse.json({
+          ...own,
+          main: { ...own.main, plays: PLAYS[String(params["period"])] ?? 1 },
+        });
+      }),
+    );
+  });
+
+  it("comes in and counts from 0 to its own numbers", async () => {
+    const { run, asked } = frames();
     open("/rewind/2025");
-    await screen.findByRole("region", { name: "In numbers" });
-    for (const [at, title] of opened) {
-      ms = at;
-      const step = title === "2024" ? /^Previous/ : /^Next/;
-      await userEvent.click(screen.getByRole("link", { name: step }));
-      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeVisible();
-      await screen.findByRole("region", { name: "In numbers" });
-    }
-    return {
-      entrance: document.querySelector("[data-entrance]")?.getAttribute("data-entrance"),
-      counting: document.querySelectorAll("[data-counting]").length > 0,
+    await numbers();
+    run(0);
+    run(300);
+    const before = drawn();
+    expect(before.length).toBeGreaterThan(0);
+    const left = between(before);
+
+    await step(/^Previous/);
+    await final("2024", 987);
+    expect(comesIn()).toBe(true);
+    expect(drawn()).toHaveLength(before.length);
+    expect(new Set(between(drawn()))).toEqual(new Set(["0"]));
+    run(310);
+    run(760);
+    expect(between(drawn())[0]).toBe("863"); // half the time: 7/8 of it
+    expect(between(before)).toEqual(left); // the one before has stopped
+    run(1210);
+    expect(drawn()).toEqual([]);
+    expect(asked()).toBe(0);
+    expect(await numbers()).toHaveTextContent("987");
+  });
+
+  it("is the only one that moves after many quick steps: buttons, keys, another kind, one that is loaded", async () => {
+    const { run, asked } = frames();
+    open("/rewind/2025");
+    await numbers();
+    run(0);
+    const gone: Element[] = [];
+    let at = 0;
+    const next = async (go: () => Promise<unknown>, title: string, plays: number) => {
+      run((at += 100));
+      const before = drawn();
+      expect(before.length).toBeGreaterThan(0);
+      gone.push(...before);
+      await go();
+      await final(title, plays);
+      expect(comesIn()).toBe(true);
+      expect(new Set(between(drawn()))).toEqual(new Set(["0"]));
+      expect(asked()).toBe(1);
     };
-  }
-
-  afterEach(() => {
-    vi.restoreAllMocks();
+    await next(() => step(/^Previous/), "2024", 987);
+    await next(() => step(/^Next/), "2025", 1234); // loaded already
+    await next(() => userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}"), "December 2025", 88);
+    await next(() => userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}"), "2025", 1234);
+    await next(() => userEvent.keyboard("{ArrowLeft}"), "2024", 987);
+    const left = between(gone);
+    expect(gone.filter((e) => e.isConnected)).toEqual([]);
+    run((at += 10));
+    run((at += 450));
+    expect(between(gone)).toEqual(left);
+    expect(between(drawn())[0]).toBe("863");
+    run(at + 450);
+    expect(drawn()).toEqual([]);
+    expect(asked()).toBe(0);
   });
 
-  it("come in and count one at a time", async () => {
-    frames();
-    expect(await steps([5000, "2024"])).toEqual({ entrance: "in", counting: true });
+  it("doesn't count again when its numbers are read again", async () => {
+    const { run } = frames();
+    const { client } = open("/rewind/2025");
+    await numbers();
+    run(0);
+    run(900);
+    expect(drawn()).toEqual([]);
+    PLAYS["2025"] = 1235;
+    await client.refetchQueries({ queryKey: ["stats"] });
+    PLAYS["2025"] = 1234;
+    await final("2025", 1235);
+    expect(drawn()).toEqual([]);
   });
 
-  it("are there at once within a second", async () => {
-    const { asked } = frames();
-    expect(await steps([600, "2024"])).toEqual({ entrance: "done", counting: false });
-    expect(asked()).toBe(0); // nothing of the one before goes on
-  });
-
-  it("come in again after a pause", async () => {
-    frames();
-    expect(await steps([600, "2024"], [2000, "2025"])).toEqual({ entrance: "in", counting: true });
+  it("is there at once where nothing may move", async () => {
+    setMotion({ count: "0ms", "card-step": "0ms" });
+    open("/rewind/2025");
+    await numbers();
+    await step(/^Previous/);
+    await final("2024", 987);
+    expect(document.querySelector("[data-counting]")).toBeNull();
   });
 });
 

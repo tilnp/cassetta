@@ -80,7 +80,6 @@ body {
   --motion-square: 200ms; /* a square of the heatmap */
   --motion-square-step: 10ms; /* from one week of the heatmap to the next */
   --motion-square-last: 400ms; /* the latest start of a square, however many weeks there are */
-  --motion-quick: 1000ms; /* another period sooner than this after the last one is there at once */
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -91,7 +90,6 @@ body {
     --motion-square: 0ms;
     --motion-square-step: 0ms;
     --motion-square-last: 0ms;
-    --motion-quick: 0ms;
   }
 }
 

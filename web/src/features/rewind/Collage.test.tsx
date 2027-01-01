@@ -95,12 +95,6 @@ describe("the cards' entrance", () => {
     expect(shown()).toEqual([]);
   });
 
-  it("can be left out", () => {
-    setMotion({ count: "900ms" });
-    const { container } = render(<Collage entrance={false} cards={cards} />);
-    expect(container.querySelector("[data-entrance]")).toHaveAttribute("data-entrance", "done");
-  });
-
   it("isn't the skeleton's", () => {
     const { container } = render(<CollageSkeleton />);
     expect(container.querySelector("[data-entrance]")).toBeNull();
