@@ -21,7 +21,15 @@ it("has each duration once, and 0 for each where nothing may move", () => {
     );
   const without = tokens(still?.[1] ?? "");
   const usual = tokens(css.replace(still?.[0] ?? "", ""));
-  expect(usual.map(([name]) => name)).toEqual(["enter", "card-step", "count", "heatmap", "quick"]);
+  expect(usual.map(([name]) => name)).toEqual([
+    "enter",
+    "card-step",
+    "count",
+    "square",
+    "square-step",
+    "square-last",
+    "quick",
+  ]);
   expect(without).toEqual(usual.map(([name]) => [name, "0ms"]));
 });
 

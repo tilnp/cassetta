@@ -25,13 +25,13 @@ describe("motionMs", () => {
 
 describe("moves", () => {
   it("only with a duration, and only in a tab that shows", () => {
-    expect(moves("heatmap")).toBe(false);
-    setMotion({ heatmap: "600ms" });
-    expect(moves("heatmap")).toBe(true);
+    expect(moves("square")).toBe(false);
+    setMotion({ square: "200ms" });
+    expect(moves("square")).toBe(true);
     expect(moves("count")).toBe(false);
     showTab(false);
-    expect(moves("heatmap")).toBe(false);
+    expect(moves("square")).toBe(false);
     showTab(true);
-    expect(moves("heatmap")).toBe(true);
+    expect(moves("square")).toBe(true);
   });
 });
