@@ -38,6 +38,8 @@ Themes, keyboard shortcuts, and a shorter installation: no password hash to make
   together with failed sign-ins.
 - **An About page,** for you and your guests, with its own icon after Settings. It has what Settings › Info had, and what is new in the version you run. Your old bookmark of
   Settings › Info leads there.
+- **A little movement.** The overview's and Rewind's large numbers count up when you open the page, the squares of the activity heatmap appear week after week, and the custom range slides in.
+  Nothing waits for it, and it is off when your system asks for reduced motion.
 - **`cassetta set-password`** sets a new password, also while Cassetta runs, and signs everybody out. It is the way back if you forgot it.
 - **In the API:** `POST /api/setup/password`, `PUT /api/settings/password`, and `passwordNeeded` and `secureCookies` in `GET /api/setup`. For the admin's
   themes `GET` and `POST /api/settings/themes`, `PUT` and `DELETE /api/settings/themes/{themeId}`, and `PUT /api/settings/theme`; for the keyboard shortcuts `GET` and `PUT /api/settings/keyboard-shortcuts`.
